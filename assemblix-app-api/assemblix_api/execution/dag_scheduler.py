@@ -103,8 +103,9 @@ class DagScheduler:
         self._tokens: dict[str, dict[int, str]] = defaultdict(dict)
         # Last output payload produced by each node (source of a successor's input).
         self._node_outputs: dict[str, dict] = {}
-        # Nodes already resolved as dead — guards dead-path propagation against cycles.
-        self._dead: set[str] = set()
+        # Guard only the current recursion path. Later loop iterations must deliver
+        # fresh DEAD tokens even for branches skipped on every iteration.
+        self._propagating_dead: set[str] = set()
 
     # --- public API -------------------------------------------------------------
 
@@ -201,15 +202,16 @@ class DagScheduler:
             self._propagate_dead(node_id, ready)
 
     def _propagate_dead(self, node_id: str, ready: list[ReadyNode]) -> None:
-        if node_id in self._dead:
+        if node_id in self._propagating_dead:
             return
-        self._dead.add(node_id)
-        # Deadness flows down forward edges only (back-edges never gate a join), so the
-        # recursion is over a DAG and terminates.
-        for e in self._out.get(node_id, []):
-            if id(e) in self._back_edges:
-                continue
-            self._deliver(e, DEAD, ready)
+        self._propagating_dead.add(node_id)
+        try:
+            for e in self._out.get(node_id, []):
+                if id(e) in self._back_edges:
+                    continue
+                self._deliver(e, DEAD, ready)
+        finally:
+            self._propagating_dead.remove(node_id)
 
     def _compute_back_edges(self) -> set[int]:
         """Edges that close a cycle, via DFS from START (edge to a node on the stack).

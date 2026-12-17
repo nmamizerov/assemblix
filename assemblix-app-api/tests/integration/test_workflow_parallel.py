@@ -9,6 +9,8 @@ assert the executor drives the scheduler correctly end-to-end.
 
 from __future__ import annotations
 
+import pytest
+
 from tests.fixtures.workflows import agent_config, edge, node
 
 
@@ -263,3 +265,61 @@ async def test_parallel_fork_two_ends_read_tracer(api_client, mock_llm) -> None:
     # Assert — both agent branches ran and both ENDs completed without a session crash.
     assert body["status"] == "completed"
     assert mock_llm.call_count == 2
+
+
+@pytest.mark.parametrize(
+    ("initial_task", "expected_steps", "expected_calls"), [("uv", 9, 2), ("formula", 5, 1)]
+)
+async def test_shared_end_returns_formula_reply(
+    api_client, mock_llm, initial_task: str, expected_steps: int, expected_calls: int
+) -> None:
+    """A skipped third path must signal the shared END again after the router loops."""
+    # Arrange
+    replies = ['{"next":true}'] if initial_task == "uv" else []
+    mock_llm.queue_responses(*replies, '{"next":false,"answer":"formula-ok"}')
+    state = [{"name": "task", "type": "string", "defaultValue": initial_task}]
+    route = {
+        "conditions": [
+            {"expression": 'state.task == "uv"'},
+            {"expression": 'state.task == "formula"'},
+        ]
+    }
+    check = {"conditions": [{"expression": "input.parsed_message.next"}]}
+    nodes = [
+        node("start", "start"),
+        node("route", "condition", route),
+        node("uv", "agent", agent_config(response_format="json_object")),
+        node("check_uv", "condition", check),
+        _set_var("advance", "task", '"formula"'),
+        node("formula", "agent", agent_config(response_format="json_object")),
+        node("check_formula", "condition", check),
+        _set_var("unused", "task", '"unused"'),
+        node("end", "end"),
+        node("closed_end", "end"),
+    ]
+    edges = [
+        edge("start", "route"),
+        edge("route", "uv", source_handle="source_route_0"),
+        edge("route", "formula", source_handle="source_route_1"),
+        edge("route", "unused", source_handle="source_route_2"),
+        edge("uv", "check_uv"),
+        edge("check_uv", "advance", source_handle="source_check_uv_0"),
+        edge("advance", "route"),
+        edge("check_uv", "end", source_handle="source_check_uv_1"),
+        edge("formula", "check_formula"),
+        edge("check_formula", "closed_end", source_handle="source_check_formula_0"),
+        edge("check_formula", "end", source_handle="source_check_formula_1"),
+        edge("unused", "end"),
+    ]
+
+    # Act
+    body = await _create_publish_execute(
+        api_client, email=f"loop-{initial_task}@example.com", nodes=nodes, edges=edges, state=state
+    )
+
+    # Assert
+    assert body["status"] == "completed"
+    assert body["state"]["task"] == "formula"
+    assert body["output"]["parsed_message"] == {"next": False, "answer": "formula-ok"}
+    assert body["metadata"]["totalSteps"] == expected_steps
+    assert mock_llm.call_count == expected_calls
