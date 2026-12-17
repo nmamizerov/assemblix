@@ -7,6 +7,8 @@ fork/join, dead-path elimination, condition→END exclusivity, and bounded loops
 
 from __future__ import annotations
 
+import pytest
+
 from assemblix_api.execution.dag_scheduler import DagScheduler, ReadyNode
 from assemblix_api.schemas.workflow import Edge
 
@@ -264,3 +266,77 @@ def test_regular_node_dead_end_reports_zero_live_out() -> None:
     # Assert — no successors and zero live-out so the executor can raise NoNextNodeError.
     assert result.ready == []
     assert result.live_out_count == 0
+
+
+_STAGES = ("situation", "fact", "uv", "formula", "result")
+
+
+def _stage_scheduler() -> DagScheduler:
+    """Every stage can exit to one shared END or advance through a separate node."""
+    nodes = [
+        _node("start", "start"),
+        _node("route", "condition"),
+        _node("end", "end"),
+        _node("closed_end", "end"),
+    ]
+    edges = [_edge("start", "route")]
+    for index, stage in enumerate(_STAGES):
+        check = f"check_{stage}"
+        nodes.extend([_node(stage), _node(check, "condition")])
+        edges.extend(
+            [
+                _edge("route", stage, f"source_route_{index}"),
+                _edge(stage, check),
+                _edge(check, "end", f"source_{check}_1"),
+            ]
+        )
+        if stage == _STAGES[-1]:
+            edges.append(_edge(check, "closed_end", f"source_{check}_0"))
+        else:
+            # The back-edge starts at the state update, not the condition itself.
+            advance = f"advance_{stage}"
+            nodes.append(_node(advance, "set_variable"))
+            edges.extend([_edge(check, advance, f"source_{check}_0"), _edge(advance, "route")])
+    return DagScheduler(nodes, edges, "start")
+
+
+def _walk_stages(sched: DagScheduler, stages: tuple[str, ...]) -> tuple[list[str], list[ReadyNode]]:
+    ready = sched.start()
+    visited: list[str] = []
+    index = 0
+    while len(ready) == 1 and len(visited) < 30:
+        node_id = ready[0].node_id
+        if node_id in ("end", "closed_end"):
+            break
+        visited.append(node_id)
+        branch = None
+        if node_id == "route":
+            branch = _STAGES.index(stages[index])
+        elif node_id.startswith("check_"):
+            branch = 1 if index == len(stages) - 1 else 0
+        elif node_id.startswith("advance_"):
+            index += 1
+        ready = sched.complete(node_id, {"stage": stages[index]}, branch_index=branch).ready
+    return visited, ready
+
+
+@pytest.mark.parametrize(
+    "stages",
+    [_STAGES[i:j] for i in range(len(_STAGES)) for j in range(i + 1, len(_STAGES) + 1)],
+    ids="-".join,
+)
+def test_shared_end_after_stage_transition(stages: tuple[str, ...]) -> None:
+    # Arrange
+    sched = _stage_scheduler()
+    expected = ["start"]
+    for stage in stages[:-1]:
+        expected.extend(["route", stage, f"check_{stage}", f"advance_{stage}"])
+    expected.extend(["route", stages[-1], f"check_{stages[-1]}"])
+
+    # Act
+    visited, ready = _walk_stages(sched, stages)
+
+    # Assert
+    assert visited == expected
+    assert _ids(ready) == ["end"]
+    assert ready[0].input_data == {"stage": stages[-1]}
