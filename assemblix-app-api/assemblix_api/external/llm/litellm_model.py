@@ -26,6 +26,7 @@ from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.providers.openai import OpenAIProvider
 
 from assemblix_api.core.settings import get_settings
+from assemblix_api.external.llm.agent_params import SAMPLING_FIELDS, validate_params
 from assemblix_api.external.llm.provider_config import get_provider_config
 from assemblix_api.external.voice.providers.yandex import split_credential
 
@@ -93,7 +94,7 @@ class _Completions:
         if self._api_key_env_var and self._api_key:
             os.environ[self._api_key_env_var] = self._api_key
 
-        merged = {**self._defaults, **_strip_sentinels(kwargs)}
+        merged = {**_strip_sentinels(kwargs), **self._defaults}
         if merged.get("stream"):
             # Streaming: OpenAIChatModel does `async with response:` then iterates and closes
             # the object. litellm's CustomStreamWrapper has none of those, so wrap it.
@@ -172,7 +173,7 @@ class LiteLLMModel(OpenAIChatModel):
         api_key_env_var: str | None = None,
         extra_headers: dict[str, str] | None = None,
         response_format: dict[str, Any] | None = None,
-        params: dict[str, Any] | None = None,
+        sampling: dict[str, Any] | None = None,
         timeout: float | None = None,
         num_retries: int | None = None,
     ) -> None:
@@ -202,10 +203,11 @@ class LiteLLMModel(OpenAIChatModel):
         # the provider does not support it, thanks to drop_params=True).
         if response_format:
             defaults["response_format"] = response_format
-        # Node sampling parameters (temperature/max_tokens/reasoning_effort/...) go into
-        # litellm as is; drop_params=True filters out those unsupported by the model.
-        if params:
-            defaults.update(params)
+        # This constructor receives only the projection produced by the factory.
+        # The set of possible keyword names stays independent of transport settings.
+        if sampling:
+            for name in SAMPLING_FIELDS.intersection(sampling):
+                defaults[name] = sampling[name]
 
         completions = _Completions(
             defaults=defaults,
@@ -242,14 +244,8 @@ def build_litellm_model(
       from `yandex_ai_studio_api_base_url`). The credential is `"<folderId>:<apiKey>"`;
       the model becomes `gpt://<folderId>/<model>` and the folder is sent as the
       `OpenAI-Project` header.
-    - **gemini**: `gemini/` prefix + `api_base` from `gemini_api_base_url` (our
-      proxy). IMPORTANT about Gemini: thinking parameters are not set here — they come
-      in `params` from the node config (`reasoning_effort` or `thinking_budget`/
-      `thinking_level`) and go into litellm as is; `drop_params=True` strips what a
-      particular Gemini model does not support, so a single code path works both for
-      2.5 (`thinking_budget`) and for 3+ (`thinking_level`). If the proxy/thinking
-      via litellm does not work with production keys — fall back to the native
-      `GoogleModel` of Pydantic AI for Gemini only, without touching other providers.
+    - **gemini**: `gemini/` prefix and the server-configured Gemini URL.
+      Thinking settings are validated against the selected model's schema.
 
     Args:
         provider: provider key ("openai"/"deepseek"/"gemini"/...).
@@ -266,6 +262,11 @@ def build_litellm_model(
         LiteLLMModel — a Pydantic AI model that executes calls via in-process
         `litellm.acompletion` (see the class above).
     """
+    sampling = validate_params(provider, model, params if params is not None else {})
+    # Workflow agents resolve structured output separately. The cascade brain
+    # also uses this factory, so accept only the catalog format selector here.
+    if sampling.pop("response_format", "text") == "json_object" and response_format is None:
+        response_format = {"type": "json_object"}
     cfg = get_provider_config(provider)
     settings = get_settings()
 
@@ -291,7 +292,7 @@ def build_litellm_model(
         api_key_env_var=cfg.api_key_env_var,
         extra_headers=extra_headers,
         response_format=response_format,
-        params=params,
+        sampling=sampling,
         timeout=timeout if timeout is not None else settings.llm_request_timeout_seconds,
         num_retries=num_retries if num_retries is not None else settings.llm_num_retries,
     )

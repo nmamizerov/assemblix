@@ -15,6 +15,7 @@ from assemblix_api.execution.message_builder import MessageBuilder
 from assemblix_api.external.llm.litellm_model import build_litellm_model
 from assemblix_api.nodes import agent_voice
 from assemblix_api.schemas import AgentNodeConfig, BaseNode
+from assemblix_api.schemas.agent_options import agent_options
 from assemblix_api.schemas.execution import (
     AgentExecutionResult,
     ExecutionContext,
@@ -77,6 +78,7 @@ class AgentNode(BaseNode):
     async def execute(self, node_input: NodeInput) -> NodeOutput:
         context = node_input.context
         cfg = self.typed_config
+        params, fallback_params = agent_options(cfg)
         settings = get_settings()
 
         # 1. Credentials for the primary model (with fallback to system keys).
@@ -90,7 +92,6 @@ class AgentNode(BaseNode):
         instructions, conversation = _split_system_messages(messages)
 
         # 3. Resolve response format / json parsing.
-        params = dict(cfg.params)
         response_format_str = params.pop("response_format", "text")
         response_format_kwarg, parse_json = self._resolve_response_format(response_format_str)
 
@@ -166,7 +167,7 @@ class AgentNode(BaseNode):
                         fb.model,
                         fb_key,
                         response_format=response_format_kwarg,
-                        params=params,
+                        params=fallback_params[index],
                         num_retries=num_retries,
                         timeout=last_model_timeout if index == last_index else None,
                     )

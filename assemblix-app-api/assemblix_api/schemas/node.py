@@ -113,11 +113,12 @@ class AgentNodeConfig(DTOModel):
     model: str
     instructions: list[AgentInstruction]
     credential_id: str | None = None  # Optional: system keys can be used instead
-    # Free-form LLM parameters — temperature, max_tokens, reasoning_effort, etc.
+    # Generation settings are validated on write and execution so old drafts stay readable.
     # Schema is provider-specific and lives in `assemblix_api/external/llm/models/<provider>.json`.
     # Legacy fields below are merged into this dict by `_merge_legacy_into_params`
     # so the executor only needs to look at one place.
     params: dict[str, Any] = Field(default_factory=dict)
+    params_require_review: bool = Field(default=False, exclude_if=lambda value: not value)
 
     response_format: Literal["json_object", "text"] = "text"
     response_schema: dict | None = None

@@ -66,6 +66,8 @@ import { VoiceOutputPicker } from "@/entities/voice-model";
 import { useGetKnowledgeBasesQuery } from "@/entities/knowledge-base";
 import {
   DynamicParamForm,
+  ModelSettingsReview,
+  paramsForModel,
   useGetLLMProvidersQuery,
   useGetLLMProviderSchemaQuery,
   type ModelMetadata,
@@ -281,6 +283,13 @@ export const AgentNodeForm = ({
     value: string | Instructions[],
   ) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleModelChange = (model: string) => {
+    if (formData.model === model) return;
+    const selected = models.find((candidate) => candidate.id === model);
+    const params = paramsForModel(llmParams, providerSchema?.paramSchema ?? [], selected);
+    setFormData((prev) => ({ ...prev, model, params }));
   };
 
   const handleProviderChange = (value: Provider) => {
@@ -504,6 +513,20 @@ export const AgentNodeForm = ({
             />
           </div>
 
+          {formData.paramsRequireReview && (
+            <ModelSettingsReview
+              onReset={() =>
+                setFormData((prev) => ({
+                  ...prev,
+                  params: {},
+                  paramsRequireReview: false,
+                  responseFormat: "text",
+                  responseSchema: undefined,
+                }))
+              }
+            />
+          )}
+
           {/* Provider */}
           <div className="flex justify-between items-center">
             <Label htmlFor="agent-provider">
@@ -555,7 +578,7 @@ export const AgentNodeForm = ({
             <div className="flex items-center gap-0.5 min-w-0">
               <Select
               value={formData.model}
-              onValueChange={(value) => handleFieldChange("model", value)}
+              onValueChange={handleModelChange}
               disabled={isLoadingModels}
               onOpenChange={(open) => {
                 if (!open) {

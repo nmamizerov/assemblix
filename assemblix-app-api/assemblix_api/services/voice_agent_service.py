@@ -16,8 +16,22 @@ from assemblix_api.dto.requests.voice_agent import (
     VoiceAgentUpdateRequest,
 )
 from assemblix_api.external.avatar.avatar_catalog import AVATAR_PROVIDER_LABELS
+from assemblix_api.external.llm.agent_params import InvalidModelOptions, validate_params
 from assemblix_api.external.voice.catalog import has_conversation_route
-from assemblix_api.schemas.voice_agent import VoiceAgentConfig
+from assemblix_api.schemas.voice_agent import PromptBrainConfig, VoiceAgentConfig
+
+
+def ensure_valid_brain(brain: PromptBrainConfig) -> None:
+    """Validate the cascade's text model on save and on session setup."""
+    try:
+        if brain.params_require_review:
+            raise InvalidModelOptions()
+        validate_params(brain.provider.value, brain.model, brain.params)
+    except InvalidModelOptions:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={"code": "invalid_agent_options"},
+        ) from None
 
 
 class VoiceAgentService:
@@ -33,7 +47,10 @@ class VoiceAgentService:
     def _assert_conversation_model(config: VoiceAgentConfig) -> None:
         """The catalog is runtime data, so this cannot live in the Pydantic schema."""
         voice = config.voice
-        if config.mode == "cascade" or voice is None:
+        if config.cascade is not None:
+            ensure_valid_brain(config.cascade.brain)
+            return
+        if voice is None:
             return
         if not has_conversation_route(voice.provider, voice.model):
             raise HTTPException(

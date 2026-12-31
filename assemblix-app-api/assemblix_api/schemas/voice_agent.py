@@ -49,6 +49,7 @@ class PromptBrainConfig(DTOModel):
     model: str
     credential_id: str | None = None
     params: dict[str, Any] = Field(default_factory=dict)
+    params_require_review: bool = Field(default=False, exclude_if=lambda value: not value)
     # Messages kept verbatim after the instructions; user and assistant count one each.
     history_turns: int = Field(default=40, ge=2, le=400)
 

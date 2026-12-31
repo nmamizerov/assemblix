@@ -81,3 +81,34 @@ export const filterVisibleOptions = (
   model: ModelMetadata | undefined,
 ): ParamOption[] =>
   (options ?? []).filter((opt) => isOptionVisible(opt, model));
+
+/** Keep compatible settings when the user changes models within one provider. */
+export const paramsForModel = (
+  params: Record<string, unknown>,
+  schema: ParamDef[],
+  model: ModelMetadata | undefined,
+): Record<string, unknown> => {
+  if (!model) return {};
+  const result: Record<string, unknown> = {};
+  for (const field of filterVisibleParams(schema, model)) {
+    const value = params[field.name];
+    if (value === undefined) continue;
+    if (field.type === "select") {
+      const options = filterVisibleOptions(field.options, model);
+      if (!options.some((option) => option.value === value)) continue;
+    } else if (field.type === "number") {
+      if (typeof value !== "number" || !Number.isFinite(value)) continue;
+      if (field.min != null && value < field.min) continue;
+      if (field.max != null && value > field.max) continue;
+      if (
+        ["max_tokens", "max_completion_tokens"].includes(field.name) &&
+        value > model.maxOutputTokens
+      ) continue;
+      if (field.name === "thinking_budget" && value !== -1) {
+        if (model.id === "gemini-2.5-pro" ? value < 128 || value > 32768 : value > 24576) continue;
+      }
+    }
+    result[field.name] = value;
+  }
+  return result;
+};

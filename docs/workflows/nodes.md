@@ -68,6 +68,12 @@ turned into **voice** or an **avatar**.
 - **`fallbackModels` / `timeoutSeconds` / `maxRetries`** — reliability knobs for when a
   provider is slow or fails.
 
+Use the generation settings shown for the selected model. Each fallback uses only
+the settings it supports. If an older draft shows a model settings warning, review
+the primary and fallback models, reset the model settings, then reapply any custom
+generation settings and response schema. Save and publish the corrected version
+before running it. Opening a draft leaves the stored configuration unchanged.
+
 ## CONDITION
 
 The branching node — it decides which path the run takes next. It evaluates an ordered list of
