@@ -4,10 +4,8 @@ OAuth Service - OAuth authentication business logic.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
-from uuid import UUID
+from datetime import datetime
 
-import jwt
 from fastapi import HTTPException, status
 
 from assemblix_api.billing.plans import get_default_plan, get_plan_config
@@ -23,6 +21,7 @@ from assemblix_api.database.repositories.project_repository import ProjectReposi
 from assemblix_api.database.repositories.user_repository import UserRepository
 from assemblix_api.oauth.registry import OAuthProviderRegistry
 from assemblix_api.oauth.schemas import OAuthUserInfo
+from assemblix_api.services.user_service import issue_access_token
 
 settings = get_settings()
 
@@ -63,7 +62,7 @@ class OAuthService:
 
         if user:
             await self._users.touch_last_login(user)
-            return user, self._create_access_token(user_id=user.id, email=user.email)
+            return user, issue_access_token(user)
 
         # Reject if the email is already registered through another auth method.
         existing = await self._users.get_by_email(user_info.email)
@@ -80,7 +79,7 @@ class OAuthService:
             )
 
         user = await self._create_oauth_user(user_info)
-        token = self._create_access_token(user_id=user.id, email=user.email)
+        token = issue_access_token(user)
 
         return user, token
 
@@ -138,14 +137,3 @@ class OAuthService:
             user,
             current_organization_id=organization.id,
         )
-
-    def _create_access_token(self, *, user_id: UUID, email: str) -> str:
-        now = datetime.now(UTC)
-        exp = now + timedelta(minutes=settings.access_token_expire_minutes)
-        payload = {
-            "sub": str(user_id),
-            "email": email,
-            "iat": int(now.timestamp()),
-            "exp": int(exp.timestamp()),
-        }
-        return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)

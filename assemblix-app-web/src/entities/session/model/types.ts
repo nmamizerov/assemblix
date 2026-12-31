@@ -19,6 +19,11 @@ export interface TokenResponse {
   accessToken: string;
 }
 
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+}
+
 export interface UserOnboarding {
   seenWelcome?: boolean;
   tourCompleted?: boolean;
@@ -35,6 +40,7 @@ export interface User {
   isVerified: boolean;
   currentOrganizationId?: string | null;
   onboarding?: UserOnboarding;
+  authProvider?: string | null;
 }
 
 export interface UpdateUserRequest {
