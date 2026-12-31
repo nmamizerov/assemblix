@@ -79,8 +79,14 @@ class UserService:
         Register a new user, returning (user, organization_id, project_id).
 
         organization_id and project_id are None when the org/project repositories
-        were not supplied to the service.
+        were not supplied to the service. Raises 403 when registration is closed.
         """
+        if not settings.registration_enabled:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Регистрация закрыта",
+            )
+
         existing = await self._users.get_by_email(email)
         if existing is not None:
             raise HTTPException(

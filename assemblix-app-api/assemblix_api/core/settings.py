@@ -65,6 +65,10 @@ class Settings(BaseSettings):
         os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "1440")  # 24 hours
     )
 
+    # When false, no new accounts can be created (password or OAuth); existing
+    # users keep logging in. Open by default so a fresh install can sign up.
+    registration_enabled: bool = os.getenv("REGISTRATION_ENABLED", "true").lower() == "true"
+
     # Encryption
     encryption_key: str = os.getenv(
         "ENCRYPTION_KEY",

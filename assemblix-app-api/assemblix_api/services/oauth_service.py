@@ -73,6 +73,12 @@ class OAuthService:
                 detail="Email уже зарегистрирован. Войдите через пароль или другой метод.",
             )
 
+        if not settings.registration_enabled:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Регистрация закрыта",
+            )
+
         user = await self._create_oauth_user(user_info)
         token = self._create_access_token(user_id=user.id, email=user.email)
 

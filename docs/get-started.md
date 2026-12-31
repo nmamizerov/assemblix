@@ -174,6 +174,7 @@ The full `.env` has many knobs, but these are the ones that matter for a first s
 | `SYSTEM_ELEVENLABS_API_KEY` | *(blank)* | Voice output (TTS); optional. |
 | `HTTP_NODE_ALLOW_INTERNAL` | `false` | SSRF opt-out for the HTTP-request node. Leave `false` unless you understand the risk. |
 | `BILLING_ENABLED` | `false` | Enterprise billing; keep `false` for self-hosting. |
+| `REGISTRATION_ENABLED` | `true` | Set to `false` to stop new sign-ups; existing users still log in. |
 
 Every variable is documented with comments in `.env.example`.
 
