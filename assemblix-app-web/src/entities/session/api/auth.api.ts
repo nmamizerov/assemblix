@@ -5,6 +5,7 @@ import type {
   RegisterOrLoginRequest,
   RegisterOrLoginResponse,
   TokenResponse,
+  ChangePasswordRequest,
   User,
   UpdateUserRequest,
   GoogleOAuthRequest,
@@ -37,6 +38,13 @@ export const authApi = baseApi.injectEndpoints({
     githubOAuth: build.mutation<TokenResponse, GithubOAuthRequest>({
       query: (body) => ({
         url: "/auth/oauth/github",
+        method: "POST",
+        body,
+      }),
+    }),
+    changePassword: build.mutation<TokenResponse, ChangePasswordRequest>({
+      query: (body) => ({
+        url: "/auth/change-password",
         method: "POST",
         body,
       }),
@@ -76,4 +84,5 @@ export const {
   useRegisterOrLoginMutation,
   useMeQuery,
   useUpdateMeMutation,
+  useChangePasswordMutation,
 } = authApi;

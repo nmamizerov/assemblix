@@ -195,6 +195,10 @@ class Settings(BaseSettings):
         os.getenv("EXECUTION_CHECKPOINTING_ENABLED", "false").lower() == "true"
     )
     login_rate_limit_per_5min: int = int(os.getenv("LOGIN_RATE_LIMIT_PER_5MIN", "10"))
+    # Password-change attempts allowed per account in 5 minutes (right or wrong).
+    password_change_rate_limit_per_5min: int = int(
+        os.getenv("PASSWORD_CHANGE_RATE_LIMIT_PER_5MIN", "5")
+    )
 
     # Global wall-clock limit for a single workflow run (seconds). Guards against
     # never-ending workflows (agent loops, slow external calls).

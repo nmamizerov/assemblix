@@ -50,6 +50,7 @@ async def test_existing_user_still_logs_in(closed: None) -> None:
         password_hash=user_service._password_hash.hash("pass1234"),
         is_active=True,
         current_organization_id=uuid4(),
+        token_version=0,
     )
 
     result = await _user_service(users).register_or_login(
@@ -69,7 +70,7 @@ async def test_oauth_only_admits_existing_users(
     provider = SimpleNamespace(verify_token=AsyncMock(return_value=info))
     monkeypatch.setattr(oauth_service.OAuthProviderRegistry, "get", lambda _name: provider)
     users = AsyncMock()
-    existing = SimpleNamespace(id=uuid4(), email="o@example.com")
+    existing = SimpleNamespace(id=uuid4(), email="o@example.com", token_version=0)
     users.get_by_provider.return_value = existing if known else None
     users.get_by_email.return_value = None
     service = object.__new__(oauth_service.OAuthService)

@@ -28,7 +28,10 @@ export const sessionSlice = createSlice({
           authApi.endpoints.login.matchFulfilled,
           authApi.endpoints.register.matchFulfilled,
           authApi.endpoints.googleOAuth.matchFulfilled,
-          authApi.endpoints.githubOAuth.matchFulfilled
+          authApi.endpoints.githubOAuth.matchFulfilled,
+          // A password change ends every earlier session; the response carries
+          // the token that keeps this one signed in.
+          authApi.endpoints.changePassword.matchFulfilled
         ),
         (state, { payload }) => {
           state.accessToken = payload.accessToken;

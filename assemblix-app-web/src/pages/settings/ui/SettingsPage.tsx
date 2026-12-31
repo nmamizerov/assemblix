@@ -2,6 +2,7 @@ import { useTheme } from "@/shared/lib/theme-context";
 import { Button } from "@/shared/ui/button";
 import { LanguageSwitcher } from "@/shared/ui/language-switcher";
 import { useTranslation } from "react-i18next";
+import { ChangePasswordForm } from "@/entities/session";
 
 export const SettingsPage = () => {
   const { theme, setTheme } = useTheme();
@@ -185,6 +186,16 @@ export const SettingsPage = () => {
       <section className="bg-card p-6 rounded-xl border border-border shadow-sm">
         <h2 className="text-xl font-semibold mb-4">{t("settings.language")}</h2>
         <LanguageSwitcher className="w-full max-w-xs" />
+      </section>
+
+      <section className="bg-card p-6 rounded-xl border border-border shadow-sm">
+        <h2 className="text-xl font-semibold mb-1">
+          {t("settings.password.title")}
+        </h2>
+        <p className="text-sm text-muted-foreground mb-4">
+          {t("settings.password.description")}
+        </p>
+        <ChangePasswordForm />
       </section>
 
       <div className="grid gap-12">
