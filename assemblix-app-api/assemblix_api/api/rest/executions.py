@@ -77,7 +77,7 @@ from assemblix_api.services.chat_service import ChatService
 from assemblix_api.services.client_session_service import ClientSessionService
 from assemblix_api.services.execution_service import ExecutionService
 from assemblix_api.services.project_service import ProjectService
-from assemblix_api.services.workflow_service import WorkflowService
+from assemblix_api.services.workflow_service import WorkflowService, ensure_valid_agent_nodes
 
 logger = structlog.get_logger(__name__)
 
@@ -178,11 +178,6 @@ async def _load_and_authorize(
                 detail=f"Chat session с ID {session_id} не найдена",
             ) from e
 
-    # Check RPM limit and credit balance (FREE plans)
-    project = await project_service.get_by_id(workflow.project_id)
-    if project:
-        await billing_service.check_and_deduct_credits(project.organization_id)
-
     # If this is a draft, resolve the latest published version (required).
     # Debug mode runs exactly the workflow given (draft); no version is resolved,
     # since the developer is testing this specific workflow.
@@ -194,6 +189,12 @@ async def _load_and_authorize(
                 detail=f"Workflow {workflow_id} не имеет опубликованных версий. Опубликуйте workflow перед выполнением.",
             )
         workflow = published_workflow
+
+    ensure_valid_agent_nodes(workflow.nodes)
+    # Check RPM limit and credit balance (FREE plans)
+    project = await project_service.get_by_id(workflow.project_id)
+    if project:
+        await billing_service.check_and_deduct_credits(project.organization_id)
 
     return workflow
 

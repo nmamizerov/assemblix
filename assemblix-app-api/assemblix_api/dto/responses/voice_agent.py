@@ -5,9 +5,14 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from assemblix_api.dto.base import DTOModel
+from assemblix_api.external.llm.agent_params import (
+    InvalidModelOptions,
+    display_model,
+    validate_params,
+)
 from assemblix_api.schemas.voice_agent import VoiceAgentConfig
 
 
@@ -25,3 +30,25 @@ class VoiceAgentResponse(DTOModel):
     )
     created_at: datetime = Field(description="Creation timestamp")
     updated_at: datetime = Field(description="Last update timestamp")
+
+    @field_validator("config")
+    @classmethod
+    def _review_legacy_brain(cls, config: VoiceAgentConfig) -> VoiceAgentConfig:
+        cascade = config.cascade
+        if cascade is None:
+            return config
+        brain = cascade.brain
+        try:
+            validate_params(brain.provider.value, brain.model, brain.params)
+        except InvalidModelOptions:
+            review = brain.model_copy(
+                update={
+                    "params": {},
+                    "params_require_review": True,
+                    "model": display_model(brain.provider.value, brain.model),
+                }
+            )
+            return config.model_copy(
+                update={"cascade": cascade.model_copy(update={"brain": review})}
+            )
+        return config

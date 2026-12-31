@@ -814,6 +814,8 @@
       "noKnowledgeBasesFound": "No se encontraron bases de conocimiento",
       "loadingKnowledgeBases": "Cargando bases de conocimiento...",
       "searchKnowledgeBases": "Buscar base de conocimiento...",
+      "reviewSettings": "Los ajustes guardados son incompatibles. Restablécelos y revisa los modelos seleccionados antes de guardar o ejecutar.",
+      "resetSettings": "Restablecer los ajustes del modelo",
       "modelSettings": "Configuración del modelo",
       "modelSettingsTooltip": "Parámetros avanzados de la llamada al LLM: temperatura, penalizaciones, formato de respuesta, razonamiento y otras opciones según el modelo",
       "modelSettingsModalTitle": "Configuración del modelo",

@@ -7,8 +7,11 @@ _metrics_instrumented = False
 
 import structlog
 from asgi_correlation_id import CorrelationIdMiddleware
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from assemblix_api.core.logging import configure_logging
 
@@ -92,6 +95,18 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
         debug=settings.debug,
     )
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+        # Malformed node/brain structures fail before the model policy runs.
+        # FastAPI's default errors may include the entire submitted configuration.
+        for error in exc.errors():
+            loc = tuple(error.get("loc", ()))
+            if loc[:2] == ("body", "nodes") or loc[:3] == ("body", "config", "cascade"):
+                return JSONResponse(
+                    status_code=422, content={"detail": {"code": "invalid_configuration"}}
+                )
+        return await request_validation_exception_handler(request, exc)
 
     allowed_origins = [
         origin.strip() for origin in settings.cors_allowed_origins.split(",") if origin.strip()

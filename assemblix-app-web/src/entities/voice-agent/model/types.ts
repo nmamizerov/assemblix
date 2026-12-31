@@ -27,6 +27,7 @@ export interface CascadeTurnConfig {
 }
 
 export interface CascadeBrainConfig {
+  paramsRequireReview?: boolean;
   type: "prompt";
   provider: string;
   model: string;

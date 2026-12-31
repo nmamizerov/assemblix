@@ -55,6 +55,7 @@ from assemblix_api.schemas.voice_agent import VoiceAgentConfig
 from assemblix_api.services.avatar_service import ResolvedAvatar, resolve_avatar
 from assemblix_api.services.credentials_service import CredentialsService
 from assemblix_api.services.knowledge_base_service import KnowledgeBaseService
+from assemblix_api.services.voice_agent_service import ensure_valid_brain
 
 logger = structlog.get_logger(__name__)
 
@@ -160,6 +161,8 @@ class VoiceSessionService:
             )
 
         config = VoiceAgentConfig(**agent.config)
+        if config.cascade is not None:
+            ensure_valid_brain(config.cascade.brain)
         # Resolved for its side effect: a project with no live organisation cannot
         # host a call, and failing here beats failing once audio is flowing.
         await self._organization_for_project(project_id)

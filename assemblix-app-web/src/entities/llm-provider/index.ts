@@ -9,8 +9,10 @@ export {
   filterVisibleParams,
   isOptionVisible,
   isParamVisible,
+  paramsForModel,
 } from "./lib/visibility";
 
+export { ModelSettingsReview } from "./ui/model-settings-review";
 export { DynamicParamForm } from "./ui/dynamic-param-form";
 
 export type {

@@ -98,6 +98,7 @@ export interface AgentNodeConfig {
   // Gemini: temperature, top_p, top_k, max_output_tokens, safety_settings, stop_sequences
 
   // JSON Schema для структурированного вывода
+  paramsRequireReview?: boolean;
   responseFormat?: "text" | "json_object";
   responseSchema?: Record<string, unknown>;
 

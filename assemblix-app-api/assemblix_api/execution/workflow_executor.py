@@ -36,6 +36,8 @@ from assemblix_api.enums import NodeType
 from assemblix_api.execution.debug_event_manager import DebugEventManager
 from assemblix_api.execution.graph_navigator import GraphNavigator
 from assemblix_api.execution.node_runner import NodeRunner
+from assemblix_api.external.llm.agent_params import InvalidModelOptions
+from assemblix_api.schemas.agent_options import validate_agent_nodes
 from assemblix_api.schemas.execution import (
     AudioInput,
     ExecutionContext,
@@ -153,6 +155,38 @@ class WorkflowExecutor:
         Returns:
             ExecutionResult with output and metadata
         """
+        # Recheck the graph actually loaded by the worker, including on resume.
+        # A queued job already has a row and a waiter expecting a terminal state.
+        try:
+            validate_agent_nodes(workflow.nodes)
+        except InvalidModelOptions as exc:
+            if execution_id is None:
+                raise
+            from assemblix_api.enums import ExecutionErrorType, ExecutionStatus
+
+            await self._execution_service.mark_running(execution_id)
+            await self._execution_service.update_execution_status(
+                execution_id,
+                status=ExecutionStatus.FAILED,
+                error_type=ExecutionErrorType.CONFIGURATION_ERROR,
+                error_message=str(exc),
+            )
+            return ExecutionResult(
+                execution_id=execution_id,
+                status=ExecutionStatus.FAILED.value,
+                session_id=chat_session_id,
+                output={},
+                final_state={},
+                final_project_state={},
+                metadata=ExecutionResultMetadata(
+                    total_credits=0,
+                    steps_count=0,
+                    duration_ms=0,
+                    error_type=ExecutionErrorType.CONFIGURATION_ERROR.value,
+                    error_message=str(exc),
+                ),
+            )
+
         execution = None
         context = None
 

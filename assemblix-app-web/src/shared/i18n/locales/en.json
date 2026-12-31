@@ -814,6 +814,8 @@
       "noKnowledgeBasesFound": "Knowledge bases not found",
       "loadingKnowledgeBases": "Loading knowledge bases...",
       "searchKnowledgeBases": "Search knowledge base...",
+      "reviewSettings": "Saved model settings are incompatible. Reset them and check the selected models before saving or running.",
+      "resetSettings": "Reset model settings",
       "modelSettings": "Model Settings",
       "modelSettingsTooltip": "Advanced LLM call parameters: temperature, penalties, response format, reasoning, and other model-dependent options",
       "modelSettingsModalTitle": "Model Settings",

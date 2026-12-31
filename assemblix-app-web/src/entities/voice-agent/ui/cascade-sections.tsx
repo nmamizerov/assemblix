@@ -18,6 +18,7 @@ import {
 import { useGetServerConfigQuery } from "@/entities/config";
 import {
   DynamicParamForm,
+  ModelSettingsReview,
   useGetLLMProviderSchemaQuery,
   useGetLLMProvidersQuery,
 } from "@/entities/llm-provider";
@@ -182,6 +183,16 @@ export const CascadeBrainSection = ({
       title={t("voiceAgents.sections.brain")}
       hint={t("voiceAgents.sections.brainHint")}
     >
+      {brain.paramsRequireReview && (
+        <ModelSettingsReview
+          onReset={() =>
+            handleBrain({
+              params: voiceBrainDefaults(paramSchema, selectedModel),
+              paramsRequireReview: false,
+            })
+          }
+        />
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <Label>{t("voiceAgents.fields.provider")}</Label>
