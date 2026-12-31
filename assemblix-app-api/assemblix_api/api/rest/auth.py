@@ -19,9 +19,11 @@ from assemblix_api.database.models.user import User
 from assemblix_api.dependencies import (
     get_current_user,
     get_oauth_service,
+    get_session_user,
     get_user_service,
 )
 from assemblix_api.dto.requests.auth import (
+    ChangePasswordRequest,
     LoginRequest,
     OAuthTokenRequest,
     RegisterOrLoginRequest,
@@ -213,6 +215,47 @@ async def update_current_user(
         onboarding=payload.onboarding,
     )
     return UserPublic.model_validate(updated_user)
+
+
+@router.post(
+    "/change-password",
+    response_model=TokenResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def change_password(
+    payload: ChangePasswordRequest,
+    current_user: Annotated[User, Depends(get_session_user)],
+    user_service: UserService = Depends(get_user_service),
+) -> TokenResponse:
+    """
+    Change the current user's password. Requires a session token, not an API key.
+
+    The current password must be supplied. On success every access token issued
+    earlier stops working and a fresh one is returned for the calling session.
+    Attempts are limited per account.
+    """
+    backend = await _get_rate_limit_backend()
+    allowed = await backend.hit(
+        key=f"auth:change-password:{current_user.id}",
+        limit=settings.password_change_rate_limit_per_5min,
+        window_seconds=300,
+    )
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many attempts, try again later",
+            headers={"Retry-After": "300"},
+        )
+    token = await user_service.change_password(
+        current_user,
+        current_password=payload.current_password,
+        new_password=payload.new_password,
+    )
+    return TokenResponse(
+        access_token=token,
+        token_type="bearer",
+        expires_in=settings.access_token_expire_minutes * 60,
+    )
 
 
 @router.post(

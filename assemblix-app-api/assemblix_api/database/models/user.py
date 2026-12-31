@@ -35,6 +35,12 @@ class User(UUIDMixin, TimestampMixin, Base):
         String(255),
         nullable=True,
     )
+    token_version: Mapped[int] = mapped_column(
+        default=0,
+        server_default="0",
+        nullable=False,
+        comment="Bumped on password change; access tokens carrying another value are rejected",
+    )
 
     # OAuth fields
     auth_provider: Mapped[str | None] = mapped_column(String(50), default=None, nullable=True)

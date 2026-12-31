@@ -7,6 +7,7 @@ export {
   useRegisterOrLoginMutation,
   useMeQuery,
   useUpdateMeMutation,
+  useChangePasswordMutation,
 } from "./api/auth.api";
 export {
   sessionSlice,
@@ -15,12 +16,14 @@ export {
   selectAccessToken,
 } from "./model/session.slice";
 export { OAuthButtons } from "./ui/oauth-buttons";
+export { ChangePasswordForm } from "./ui/change-password-form";
 export type {
   LoginRequest,
   RegisterRequest,
   RegisterOrLoginRequest,
   RegisterOrLoginResponse,
   TokenResponse,
+  ChangePasswordRequest,
   User,
   UserOnboarding,
   UpdateUserRequest,

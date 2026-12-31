@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import EmailStr, Field
+from pydantic import EmailStr, Field, model_validator
 
 from assemblix_api.dto.base import DTOModel
 
@@ -153,3 +153,24 @@ class OAuthTokenRequest(DTOModel):
     """
 
     id_token: str = Field(..., description="ID token from the OAuth provider")
+
+
+class ChangePasswordRequest(DTOModel):
+    """Change the signed-in user's own password."""
+
+    current_password: str = Field(
+        min_length=1,
+        max_length=128,
+        description="The password the account has now",
+    )
+    new_password: str = Field(
+        min_length=8,
+        max_length=128,
+        description="The new password, 8-128 characters, different from the current one",
+    )
+
+    @model_validator(mode="after")
+    def _new_password_differs(self) -> ChangePasswordRequest:
+        if self.new_password == self.current_password:
+            raise ValueError("The new password must differ from the current one")
+        return self
