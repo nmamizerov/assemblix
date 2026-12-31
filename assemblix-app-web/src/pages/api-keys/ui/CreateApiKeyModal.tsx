@@ -14,7 +14,7 @@ import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { AlertTriangle, Check, Copy } from "lucide-react";
 import { useCreateApiKeyMutation } from "@/entities/api-key";
-import type { ApiKeyType } from "@/entities/api-key";
+import type { ApiKeyScope, ApiKeyType } from "@/entities/api-key";
 import { cn } from "@/shared/lib/utils";
 import { selectCurrentProjectId } from "@/entities/organization";
 import { toast } from "sonner";
@@ -28,6 +28,8 @@ type Step = "create" | "show";
 
 // Run-only first: it is the default and the right choice for anything user-facing.
 const KEY_TYPES: ApiKeyType[] = ["run", "manage"];
+// One project first: an organization-wide key opens far more if it leaks.
+const KEY_SCOPES: ApiKeyScope[] = ["project", "organization"];
 
 export const CreateApiKeyModal = ({
   open,
@@ -37,6 +39,7 @@ export const CreateApiKeyModal = ({
   const [step, setStep] = useState<Step>("create");
   const [name, setName] = useState("");
   const [keyType, setKeyType] = useState<ApiKeyType>("run");
+  const [scope, setScope] = useState<ApiKeyScope>("project");
   const [apiKey, setApiKey] = useState("");
   const [copied, setCopied] = useState(false);
   const currentProjectId = useSelector(selectCurrentProjectId);
@@ -51,12 +54,15 @@ export const CreateApiKeyModal = ({
         setStep("create");
         setName("");
         setKeyType("run");
+        setScope("project");
         setApiKey("");
         setCopied(false);
       }, 200);
       return () => clearTimeout(timer);
     }
   }, [open]);
+
+  const isOrganizationKey = keyType === "run" && scope === "organization";
 
   const handleCreate = async () => {
     if (!name.trim()) {
@@ -73,6 +79,8 @@ export const CreateApiKeyModal = ({
       const result = await createApiKey({
         name: name.trim(),
         keyType,
+        // Only a run key can be organization-wide.
+        scope: isOrganizationKey ? "organization" : "project",
         projectId: currentProjectId,
       }).unwrap();
       setApiKey(result.apiKey);
@@ -80,12 +88,18 @@ export const CreateApiKeyModal = ({
       toast.success(t("apiKeys.createSuccess"));
     } catch (error) {
       console.error(error);
-      // The server refuses a management key to anyone but an organization owner.
-      const refusedAsNonOwner =
-        keyType === "manage" && (error as { status?: number })?.status === 403;
-      toast.error(
-        refusedAsNonOwner
+      // The server refuses a management key and an organization-wide key to
+      // anyone but an organization owner.
+      const forbidden = (error as { status?: number })?.status === 403;
+      const ownerOnlyMessage =
+        keyType === "manage"
           ? t("apiKeys.modal.manageOwnerOnly")
+          : isOrganizationKey
+            ? t("apiKeys.modal.organizationOwnerOnly")
+            : null;
+      toast.error(
+        forbidden && ownerOnlyMessage
+          ? ownerOnlyMessage
           : t("apiKeys.createError")
       );
     }
@@ -168,6 +182,50 @@ export const CreateApiKeyModal = ({
                   ))}
                 </div>
               </div>
+              {keyType === "run" && (
+                <div className="space-y-2">
+                  <Label id="api-key-scope-label">
+                    {t("apiKeys.modal.scopeLabel")}
+                  </Label>
+                  <div
+                    role="radiogroup"
+                    aria-labelledby="api-key-scope-label"
+                    className="space-y-2"
+                  >
+                    {KEY_SCOPES.map((item) => (
+                      <button
+                        key={item}
+                        type="button"
+                        role="radio"
+                        aria-checked={scope === item}
+                        onClick={() => setScope(item)}
+                        disabled={isLoading}
+                        className={cn(
+                          "w-full rounded-lg border p-3 text-left transition-colors",
+                          scope === item
+                            ? "border-primary bg-primary/5"
+                            : "border-border hover:bg-muted/50"
+                        )}
+                      >
+                        <span className="block text-sm font-medium text-foreground">
+                          {t(`apiKeys.scopes.${item}.label`)}
+                        </span>
+                        <span className="mt-1 block text-sm text-muted-foreground">
+                          {t(`apiKeys.scopes.${item}.description`)}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  {scope === "organization" && (
+                    <div className="flex gap-2 rounded-lg border border-warning/20 bg-warning/5 p-3">
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+                      <p className="text-sm text-muted-foreground">
+                        {t("apiKeys.modal.organizationWarning")}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
             <DialogFooter>
               <Button
@@ -204,6 +262,14 @@ export const CreateApiKeyModal = ({
                     <br />
                     <span className="font-semibold text-warning">
                       {t("apiKeys.modal.manageWarning")}
+                    </span>
+                  </>
+                )}
+                {isOrganizationKey && (
+                  <>
+                    <br />
+                    <span className="font-semibold text-warning">
+                      {t("apiKeys.modal.organizationWarning")}
                     </span>
                   </>
                 )}

@@ -86,6 +86,16 @@ Config (incl. `DATABASE_URL`, `JWT_SECRET_KEY`, `ENCRYPTION_KEY`) is read from t
   Only an organization owner can create a `manage` key
   (`ProjectService.authorize_manage_key_creation`). `tests/integration/test_api_key_types.py`
   and `test_api_key_project_scope.py` sweep every route.
+  **Organization-wide run keys** (`enums.APIKeyScope.ORGANIZATION`): a `run` key with
+  `organization_id` set and no `project_id`. It reaches the run surface of every project
+  of its organization, including later ones. It has no project of its own, so
+  `APIKeyService.resolve_project_id` takes the project of the workflow, run or voice agent
+  named in the path (`ORGANIZATION_KEY_TARGETS`) and answers 404 unless that project is in
+  the key's organization. **Never read `api_key.project_id` directly on a request path —
+  call `resolve_project_id`**, and when a route joins `RUN_KEY_ROUTES` add it to
+  `ORGANIZATION_KEY_TARGETS` too. Only a signed-in organization owner creates or deletes
+  one (`ProjectService.authorize_organization_key_management`). Tests:
+  `tests/integration/test_api_key_organization_scope.py`.
 - `assemblix_api/services/voice_agent_service.py` — Voice Agents: realtime conversational
   agents. A voice agent has **no graph** — the conversation runs against a speech-to-speech
   provider, and workflows attach only as observational analysis hooks referenced from its

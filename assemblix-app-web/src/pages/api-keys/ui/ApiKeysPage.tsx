@@ -175,6 +175,14 @@ export const ApiKeysPage = () => {
                           >
                             {t(`apiKeys.types.${key.keyType}.short`)}
                           </span>
+                          {key.scope === "organization" && (
+                            <span
+                              title={t("apiKeys.scopes.organization.description")}
+                              className="ml-2 inline-flex whitespace-nowrap rounded-full bg-warning/10 px-2.5 py-0.5 text-xs font-medium text-warning"
+                            >
+                              {t("apiKeys.scopes.organization.short")}
+                            </span>
+                          )}
                         </td>
                         <td className="px-6 py-4 text-sm text-muted-foreground">
                           {formatDate(key.createdAt)}

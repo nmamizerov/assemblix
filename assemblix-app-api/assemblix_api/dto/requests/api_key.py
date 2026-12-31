@@ -6,10 +6,10 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from assemblix_api.dto.base import DTOModel
-from assemblix_api.enums import APIKeyType
+from assemblix_api.enums import APIKeyScope, APIKeyType
 
 
 class CreateAPIKeyRequest(DTOModel):
@@ -33,3 +33,19 @@ class CreateAPIKeyRequest(DTOModel):
         ),
         examples=["run", "manage"],
     )
+    scope: APIKeyScope = Field(
+        default=APIKeyScope.PROJECT,
+        description=(
+            "How far the key reaches. 'project' (default): only the given project. "
+            "'organization': a run-only key for every project of the organization that "
+            "owns the given project, including projects created later. Only the "
+            "organization owner can create one, and it cannot be a 'manage' key."
+        ),
+        examples=["project", "organization"],
+    )
+
+    @model_validator(mode="after")
+    def _organization_keys_are_run_only(self) -> CreateAPIKeyRequest:
+        if self.scope is APIKeyScope.ORGANIZATION and self.key_type is not APIKeyType.RUN:
+            raise ValueError("An organization-wide key can only be a 'run' key")
+        return self

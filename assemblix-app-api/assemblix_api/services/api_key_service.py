@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import secrets
+from collections.abc import Awaitable, Callable
 from uuid import UUID
 
 import structlog
@@ -12,6 +13,7 @@ from pwdlib import PasswordHash
 from assemblix_api.core.api_key_access import (
     KEY_SIGN_IN_REQUIRED_DETAIL,
     KEY_TYPE_FORBIDDEN_DETAIL,
+    ORGANIZATION_KEY_NOT_FOUND_DETAIL,
 )
 from assemblix_api.database.models.api_key import APIKey
 from assemblix_api.database.models.user import User
@@ -22,6 +24,10 @@ from assemblix_api.database.repositories.organization_repository import (
 from assemblix_api.database.repositories.project_repository import ProjectRepository
 from assemblix_api.database.repositories.user_repository import UserRepository
 from assemblix_api.enums import APIKeyType
+
+# Resolves the project of the object the current request targets (the workflow, run
+# or voice agent named in the path), or ``None`` when there is no such object.
+TargetProjectLookup = Callable[[], Awaitable[UUID | None]]
 
 logger = structlog.get_logger(__name__)
 
@@ -38,6 +44,7 @@ class APIKeyService:
         *,
         allowed_key_types: frozenset[APIKeyType] | None = None,
         unscoped_allowed: bool = False,
+        target_project_lookup: TargetProjectLookup | None = None,
     ):
         """
         The two keyword arguments are the current request's key policy (from
@@ -51,6 +58,10 @@ class APIKeyService:
         ``unscoped_allowed`` — whether the endpoint lets a key be resolved to a user
         with no project scope (``verify_api_key``); only routes listed for it do.
         Ignored, like the type check, when ``allowed_key_types`` is ``None``.
+
+        ``target_project_lookup`` — how to find the project the current request is
+        about. Only organization-wide keys need it (see ``resolve_project_id``);
+        without it such a key is refused.
         """
         self._api_keys = api_key_repository
         self._users = user_repository
@@ -58,6 +69,8 @@ class APIKeyService:
         self._organizations = organization_repository
         self._allowed_key_types = allowed_key_types
         self._unscoped_allowed = unscoped_allowed
+        self._target_project_lookup = target_project_lookup
+        self._resolved_projects: dict[UUID, UUID] = {}
 
     @staticmethod
     def generate_api_key() -> str:
@@ -98,13 +111,98 @@ class APIKeyService:
 
         return api_key, plain_key
 
+    async def create_organization_key(
+        self,
+        organization_id: UUID,
+        name: str,
+    ) -> tuple[APIKey, str]:
+        """
+        Create an organization-wide run key (``APIKeyScope.ORGANIZATION``).
+
+        The key is always run-only. The caller must already be authorized
+        (``ProjectService.authorize_organization_key_management``).
+
+        Returns (APIKey, plain_key); the plain-text key is exposed only here, once.
+        """
+        plain_key = self.generate_api_key()
+        key_hash = _password_hash.hash(plain_key)
+        prefix = self.get_key_prefix(plain_key)
+
+        api_key = await self._api_keys.create(
+            project_id=None,
+            organization_id=organization_id,
+            name=name,
+            key_hash=key_hash,
+            prefix=prefix,
+            key_type=APIKeyType.RUN.value,
+        )
+        logger.info(
+            "api_key.organization_key_created",
+            api_key_id=str(api_key.id),
+            organization_id=str(organization_id),
+        )
+
+        return api_key, plain_key
+
+    async def resolve_project_id(self, api_key: APIKey) -> UUID:
+        """The project a verified key acts in for the current request.
+
+        A project key always acts in its own project. An organization-wide key has
+        no project of its own: it takes the project of the workflow, run or voice
+        agent the request targets, provided that project belongs to the key's
+        organization. Anything else — no such object, an object of another
+        organization, or a route that names no object — answers 404.
+        """
+        if api_key.organization_id is None:
+            return self.project_id_of(api_key)
+
+        cached = self._resolved_projects.get(api_key.id)
+        if cached is not None:
+            return cached
+
+        if self._target_project_lookup is None:
+            raise self._organization_key_not_found(api_key, reason="no_target")
+
+        target_project_id = await self._target_project_lookup()
+        if target_project_id is None:
+            raise self._organization_key_not_found(api_key, reason="target_not_found")
+
+        project = await self._projects.get_by_id(target_project_id)
+        if project is None or project.organization_id != api_key.organization_id:
+            raise self._organization_key_not_found(api_key, reason="other_organization")
+
+        self._resolved_projects[api_key.id] = project.id
+        return project.id
+
+    @staticmethod
+    def project_id_of(api_key: APIKey) -> UUID:
+        """The project of a project key (404 for a key that has none)."""
+        if api_key.project_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="API key not found",
+            )
+        return api_key.project_id
+
+    @staticmethod
+    def _organization_key_not_found(api_key: APIKey, *, reason: str) -> HTTPException:
+        logger.warning(
+            "api_key.organization_scope_denied",
+            api_key_id=str(api_key.id),
+            reason=reason,
+        )
+        return HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=ORGANIZATION_KEY_NOT_FOUND_DETAIL,
+        )
+
     async def resolve_context(self, plain_key: str) -> tuple[User, APIKey] | None:
         """Resolve a plain key to ``(owner_user, api_key)``.
 
         Resolves key -> project -> organization -> owner. Increments usage as a
         side effect. Returns ``None`` if the key is invalid/inactive or any link
         in the chain is missing. The caller is expected to keep the request inside
-        ``api_key.project_id`` (see ``AuthContext``).
+        the key's project (``resolve_project_id``, see ``AuthContext``).
         """
         api_key = await self.get_api_key_object(plain_key)
         if not api_key:
@@ -132,10 +230,16 @@ class APIKeyService:
         return await self._verified_key(plain_key, as_user=False)
 
     async def _owner_context(self, api_key: APIKey) -> tuple[User, APIKey] | None:
-        """Count the use of a verified key and load the owner of its organization."""
+        """Count the use of a verified key and load the owner of its organization.
+
+        An organization-wide key is checked against the object the request targets
+        first (404 when that object is not in the key's organization), so no caller
+        of this method can skip that check.
+        """
+        project_id = await self.resolve_project_id(api_key)
         await self._api_keys.increment_usage(api_key.id)
 
-        project = await self._projects.get_by_id(api_key.project_id)
+        project = await self._projects.get_by_id(project_id)
         if not project:
             return None
 
@@ -215,11 +319,35 @@ class APIKeyService:
         *,
         include_inactive: bool = False,
     ) -> list[APIKey]:
-        keys = await self._api_keys.get_by_project_id(
+        """Keys that work in the project: its own and its organization's wide keys."""
+        project = await self._projects.get_by_id(project_id)
+        if project is None:
+            return []
+        keys = await self._api_keys.get_visible_in_project(
             project_id,
+            project.organization_id,
             include_inactive=include_inactive,
         )
         return list(keys)
+
+    async def get_key_by_id(self, key_id: UUID) -> APIKey:
+        """Return a key row by id, or 404."""
+        api_key = await self._api_keys.get_by_id(key_id)
+        if not api_key:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="API key not found",
+            )
+        return api_key
+
+    async def delete_organization_key(self, api_key: APIKey) -> None:
+        """Delete an organization-wide key. The caller must already be authorized."""
+        await self._api_keys.delete(api_key.id)
+        logger.info(
+            "api_key.organization_key_deleted",
+            api_key_id=str(api_key.id),
+            organization_id=str(api_key.organization_id),
+        )
 
     async def delete_api_key(self, key_id: UUID, project_id: UUID) -> None:
         api_key = await self._api_keys.get_by_id(key_id)

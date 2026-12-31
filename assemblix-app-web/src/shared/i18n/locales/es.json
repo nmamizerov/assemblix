@@ -330,6 +330,18 @@
         "description": "Lee y edita solo este proyecto: agentes, credenciales, historial de ejecuciones. Para el servidor MCP y automatización de confianza. Solo un propietario de la organización puede crearla."
       }
     },
+    "scopes": {
+      "project": {
+        "label": "Solo este proyecto",
+        "short": "Proyecto",
+        "description": "La clave ejecuta agentes del proyecto actual y nada más."
+      },
+      "organization": {
+        "label": "Todos los proyectos de la organización",
+        "short": "Toda la organización",
+        "description": "Una sola clave ejecuta los agentes y agentes de voz publicados de todos los proyectos de la organización, incluidos los que se creen después. Solo el propietario de la organización puede crearla."
+      }
+    },
     "created": "Creada",
     "lastUsed": "Último uso",
     "requests": "Solicitudes",
@@ -358,6 +370,9 @@
       "saveDescription": "No se mostrará de nuevo. Si la pierdes, tendrás que crear una nueva clave.",
       "yourKey": "Tu clave API",
       "namePlaceholder": "p. ej., Production API Key",
+      "scopeLabel": "Dónde funciona la clave",
+      "organizationWarning": "Si esta clave se filtra, cualquiera podrá ejecutar todos los agentes de la organización a tu cargo. Crea una clave distinta para cada servicio, así podrás eliminar una sin afectar a las demás.",
+      "organizationOwnerOnly": "Solo el propietario de la organización puede crear una clave para todos los proyectos",
       "typeLabel": "Tipo de clave",
       "manageWarning": "Esta clave tiene acceso completo al proyecto. No la pongas nunca en una aplicación, una página web o un widget.",
       "manageOwnerOnly": "Solo un propietario de la organización puede crear una clave de gestión del proyecto.",

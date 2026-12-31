@@ -10,7 +10,7 @@ from uuid import UUID
 from pydantic import ConfigDict, Field
 
 from assemblix_api.dto.base import DTOModel
-from assemblix_api.enums import APIKeyType
+from assemblix_api.enums import APIKeyScope, APIKeyType
 
 
 class APIKeyResponse(DTOModel):
@@ -27,6 +27,19 @@ class APIKeyResponse(DTOModel):
     prefix: str = Field(description="Prefix of the key for identification (e.g. 'sk_a1b2c3d4...')")
     key_type: APIKeyType = Field(
         description="What the key may do: 'run' (run-only) or 'manage' (full project API access)"
+    )
+    scope: APIKeyScope = Field(
+        description=(
+            "How far the key reaches: 'project' (one project) or 'organization' "
+            "(run-only, every project of the organization)"
+        )
+    )
+    project_id: UUID | None = Field(
+        default=None, description="The key's project; null for an organization-wide key"
+    )
+    organization_id: UUID | None = Field(
+        default=None,
+        description="The key's organization; set only for an organization-wide key",
     )
     is_active: bool = Field(
         description="Whether the API key is currently active and can be used for authentication"
@@ -59,6 +72,19 @@ class APIKeyCreatedResponse(DTOModel):
     key_type: APIKeyType = Field(
         description="What the key may do: 'run' (run-only) or 'manage' (full project API access)"
     )
+    scope: APIKeyScope = Field(
+        description=(
+            "How far the key reaches: 'project' (one project) or 'organization' "
+            "(run-only, every project of the organization)"
+        )
+    )
+    project_id: UUID | None = Field(
+        default=None, description="The key's project; null for an organization-wide key"
+    )
+    organization_id: UUID | None = Field(
+        default=None,
+        description="The key's organization; set only for an organization-wide key",
+    )
     created_at: datetime = Field(description="Timestamp when the API key was created")
 
     model_config = ConfigDict(
@@ -69,6 +95,9 @@ class APIKeyCreatedResponse(DTOModel):
                 "api_key": "sk_a1b2c3d4e5f67890123456789abcdef0",
                 "prefix": "sk_a1b2c3d4...",
                 "key_type": "run",
+                "scope": "project",
+                "project_id": "7f1c1f0e-3a5b-4c53-9a35-0b6a2f2f6f10",
+                "organization_id": None,
                 "created_at": "2024-01-01T12:00:00",
             }
         }

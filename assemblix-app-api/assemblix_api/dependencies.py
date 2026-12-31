@@ -16,7 +16,9 @@ from assemblix_api.billing.credit_service import CreditService
 from assemblix_api.billing.rate_limit_service import RateLimitService
 from assemblix_api.billing.service import BillingService
 from assemblix_api.core.api_key_access import (
+    KeyTarget,
     allowed_key_types_for,
+    organization_key_target_for,
     unscoped_key_allowed_for,
 )
 from assemblix_api.core.auth_context import AuthContext
@@ -409,6 +411,9 @@ async def get_api_key_service(
     user_repository: UserRepository = Depends(get_user_repository),
     project_repository: ProjectRepository = Depends(get_project_repository),
     organization_repository: OrganizationRepository = Depends(get_organization_repository),
+    workflow_repository: WorkflowRepository = Depends(get_workflow_repository),
+    execution_repository: ExecutionRepository = Depends(get_execution_repository),
+    voice_agent_repository: VoiceAgentRepository = Depends(get_voice_agent_repository),
 ) -> APIKeyService:
     """Build the request's ``APIKeyService``, bound to the matched route's key policy.
 
@@ -416,7 +421,34 @@ async def get_api_key_service(
     policy here enforces it for all auth dependencies at once (``core.api_key_access``):
     a run-only key is refused on any route that is not on the run surface, and no key
     is resolved to a user without a project scope unless the route is listed for it.
+
+    The service also gets a way to find the project of the object the request is
+    about, which is what an organization-wide key is checked against.
     """
+
+    async def target_project_lookup() -> UUID | None:
+        target = organization_key_target_for(conn)
+        if target is None:
+            return None
+        kind, raw_id = target
+        try:
+            target_id = UUID(raw_id)
+        except ValueError:
+            return None
+
+        if kind is KeyTarget.EXECUTION:
+            execution = await execution_repository.get_by_id(target_id)
+            if execution is None:
+                return None
+            kind, target_id = KeyTarget.WORKFLOW, execution.workflow_id
+
+        if kind is KeyTarget.WORKFLOW:
+            workflow = await workflow_repository.get_by_id(target_id)
+            return workflow.project_id if workflow else None
+
+        voice_agent = await voice_agent_repository.get_by_id(target_id)
+        return voice_agent.project_id if voice_agent else None
+
     return APIKeyService(
         api_key_repository,
         user_repository,
@@ -424,6 +456,7 @@ async def get_api_key_service(
         organization_repository,
         allowed_key_types=allowed_key_types_for(conn),
         unscoped_allowed=unscoped_key_allowed_for(conn),
+        target_project_lookup=target_project_lookup,
     )
 
 
@@ -919,7 +952,10 @@ async def get_auth_context(
             )
         user, api_key = ctx
         structlog.contextvars.bind_contextvars(user_id=str(user.id), auth_method="api_key")
-        return AuthContext(user=user, scoped_project_id=api_key.project_id)
+        return AuthContext(
+            user=user,
+            scoped_project_id=await api_key_service.resolve_project_id(api_key),
+        )
 
     user = await user_service.get_user_from_token(token)
     structlog.contextvars.bind_contextvars(user_id=str(user.id), auth_method="jwt")
@@ -1002,7 +1038,7 @@ async def get_project_id_from_token(
                 detail="Невалидный API ключ",
                 headers={"WWW-Authenticate": "Bearer"},
             )
-        return api_key.project_id
+        return await api_key_service.resolve_project_id(api_key)
 
     project_id_header = request.headers.get("X-Project-Id")
     if not project_id_header:
@@ -1040,7 +1076,7 @@ async def get_project_id_from_token_with_access_check(
                 detail="Невалидный API ключ",
                 headers={"WWW-Authenticate": "Bearer"},
             )
-        return api_key.project_id
+        return await api_key_service.resolve_project_id(api_key)
 
     project_id_header = request.headers.get("X-Project-Id")
     if not project_id_header:
