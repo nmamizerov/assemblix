@@ -90,8 +90,12 @@ async def create_api_key(
     Key type (`keyType`):
     - `run` (default) - can only run published workflows and voice agents and read
       the result of a run. Use it in applications.
-    - `manage` - full API access to the project. Use it for the MCP server and
-      other trusted automation, and keep it out of anything user-facing.
+    - `manage` - reads and edits the data of this one project. Use it for the MCP
+      server and other trusted automation, and keep it out of anything user-facing.
+      Only an owner of the organization can create one.
+
+    Keys are managed by a signed-in user only: no API key can call the endpoints
+    of this router.
 
     Usage:
     ```
@@ -99,7 +103,9 @@ async def create_api_key(
          https://api.example.com/workflows
     ```
     """
-    await project_service.authorize_project_access(auth, data.project_id)
+    project = await project_service.authorize_project_access(auth, data.project_id)
+    if data.key_type is APIKeyType.MANAGE:
+        await project_service.authorize_manage_key_creation(auth.user, project)
     api_key, plain_key = await service.create_api_key(
         project_id=data.project_id,
         name=data.name,

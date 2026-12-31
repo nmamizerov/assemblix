@@ -9,7 +9,10 @@ import structlog
 from fastapi import HTTPException, status
 from pwdlib import PasswordHash
 
-from assemblix_api.core.api_key_access import KEY_TYPE_FORBIDDEN_DETAIL
+from assemblix_api.core.api_key_access import (
+    KEY_SIGN_IN_REQUIRED_DETAIL,
+    KEY_TYPE_FORBIDDEN_DETAIL,
+)
 from assemblix_api.database.models.api_key import APIKey
 from assemblix_api.database.models.user import User
 from assemblix_api.database.repositories.api_key_repository import APIKeyRepository
@@ -34,18 +37,27 @@ class APIKeyService:
         organization_repository: OrganizationRepository,
         *,
         allowed_key_types: frozenset[APIKeyType] | None = None,
+        unscoped_allowed: bool = False,
     ):
         """
-        ``allowed_key_types`` — the key types the current request's endpoint accepts
-        (from ``core.api_key_access``). A valid key of any other type is refused with
-        403 when it is verified. ``None`` means the service is used outside a request
+        The two keyword arguments are the current request's key policy (from
+        ``core.api_key_access``); a valid key that does not meet it is refused with
+        403 when it is verified.
+
+        ``allowed_key_types`` — the key types the endpoint accepts; an empty set means
+        it accepts no API key. ``None`` means the service is used outside a request
         (scripts, tests), so no type check is made; the DI factory always passes a set.
+
+        ``unscoped_allowed`` — whether the endpoint lets a key be resolved to a user
+        with no project scope (``verify_api_key``); only routes listed for it do.
+        Ignored, like the type check, when ``allowed_key_types`` is ``None``.
         """
         self._api_keys = api_key_repository
         self._users = user_repository
         self._projects = project_repository
         self._organizations = organization_repository
         self._allowed_key_types = allowed_key_types
+        self._unscoped_allowed = unscoped_allowed
 
     @staticmethod
     def generate_api_key() -> str:
@@ -91,12 +103,36 @@ class APIKeyService:
 
         Resolves key -> project -> organization -> owner. Increments usage as a
         side effect. Returns ``None`` if the key is invalid/inactive or any link
-        in the chain is missing.
+        in the chain is missing. The caller is expected to keep the request inside
+        ``api_key.project_id`` (see ``AuthContext``).
         """
         api_key = await self.get_api_key_object(plain_key)
         if not api_key:
             return None
+        return await self._owner_context(api_key)
 
+    async def verify_api_key(self, plain_key: str) -> User | None:
+        """Validate an API key and resolve it to its organization's owner.
+
+        The result carries no project scope, so this is refused (403) on every
+        route that is not listed in ``UNSCOPED_KEY_ROUTES``.
+        """
+        api_key = await self._verified_key(plain_key, as_user=True)
+        if not api_key:
+            return None
+        ctx = await self._owner_context(api_key)
+        return ctx[0] if ctx else None
+
+    async def get_api_key_object(self, plain_key: str) -> APIKey | None:
+        """Resolve a plain API key to its APIKey object if valid and active.
+
+        Raises 403 when the key is valid but may not call the current endpoint
+        (see ``core.api_key_access``).
+        """
+        return await self._verified_key(plain_key, as_user=False)
+
+    async def _owner_context(self, api_key: APIKey) -> tuple[User, APIKey] | None:
+        """Count the use of a verified key and load the owner of its organization."""
         await self._api_keys.increment_usage(api_key.id)
 
         project = await self._projects.get_by_id(api_key.project_id)
@@ -113,17 +149,8 @@ class APIKeyService:
 
         return user, api_key
 
-    async def verify_api_key(self, plain_key: str) -> User | None:
-        """Validate an API key and resolve it to the authenticated user."""
-        ctx = await self.resolve_context(plain_key)
-        return ctx[0] if ctx else None
-
-    async def get_api_key_object(self, plain_key: str) -> APIKey | None:
-        """Resolve a plain API key to its APIKey object if valid and active.
-
-        Raises 403 when the key is valid but its type may not call the current
-        endpoint (see ``allowed_key_types``).
-        """
+    async def _verified_key(self, plain_key: str, *, as_user: bool) -> APIKey | None:
+        """Look the key up, verify its hash, then apply the request's key policy."""
         if not plain_key.startswith("sk_") or len(plain_key) != 35:
             return None
 
@@ -141,13 +168,27 @@ class APIKeyService:
         if not is_valid:
             return None
 
-        self._ensure_key_type_allowed(api_key)
+        self._ensure_key_allowed(api_key, as_user=as_user)
         return api_key
 
-    def _ensure_key_type_allowed(self, api_key: APIKey) -> None:
-        """Refuse a verified key whose type the current endpoint does not accept."""
+    def _ensure_key_allowed(self, api_key: APIKey, *, as_user: bool) -> None:
+        """Refuse a verified key that the current endpoint does not accept.
+
+        ``as_user`` — the key is about to be resolved to a user with no project scope.
+        """
         if self._allowed_key_types is None:
             return
+
+        if not self._allowed_key_types or (as_user and not self._unscoped_allowed):
+            logger.warning(
+                "api_key.sign_in_required",
+                api_key_id=str(api_key.id),
+                key_type=api_key.key_type,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=KEY_SIGN_IN_REQUIRED_DETAIL,
+            )
 
         try:
             key_type: APIKeyType | None = APIKeyType(api_key.key_type)

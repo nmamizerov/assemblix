@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 
 from fastapi import HTTPException, status
 
+from assemblix_api.core.api_key_access import MANAGE_KEY_OWNER_ONLY_DETAIL
 from assemblix_api.core.auth_context import AuthContext
 from assemblix_api.database.models.project import Project
 from assemblix_api.database.repositories.organization_user_repository import (
@@ -121,6 +122,18 @@ class ProjectService(BaseService[Project, ProjectRepository]):
                 detail="API-ключ не имеет доступа к этому проекту",
             )
         return await self.verify_user_project_access(auth.user, project_id)
+
+    async def authorize_manage_key_creation(self, user: User, project: Project) -> None:
+        """Allow creating a project management API key only to an organization owner.
+
+        Such a key edits everything in the project, so issuing one is the owners'
+        call. Being a member is not enough, and neither is being a platform admin.
+        """
+        if not await self._org_user_repository.is_user_owner(user.id, project.organization_id):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=MANAGE_KEY_OWNER_ONLY_DETAIL,
+            )
 
     async def _verify_user_access(self, user: User, organization_id: UUID) -> None:
         # Admins have access to all organizations

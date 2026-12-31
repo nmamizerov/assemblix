@@ -80,7 +80,14 @@ export const CreateApiKeyModal = ({
       toast.success(t("apiKeys.createSuccess"));
     } catch (error) {
       console.error(error);
-      toast.error(t("apiKeys.createError"));
+      // The server refuses a management key to anyone but an organization owner.
+      const refusedAsNonOwner =
+        keyType === "manage" && (error as { status?: number })?.status === 403;
+      toast.error(
+        refusedAsNonOwner
+          ? t("apiKeys.modal.manageOwnerOnly")
+          : t("apiKeys.createError")
+      );
     }
   };
 

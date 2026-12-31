@@ -355,7 +355,9 @@ traces, and manage voice agents on your behalf. **All it needs is one project AP
 create an `sk_…` key of type **Project management (MCP)** on the project's **API keys** page
 and you're done; there is nothing else to configure and no `projectId` to pass, because the
 key already identifies the project. (The default **Run only** key type is for your
-applications: it can run published workflows and voice agents, and nothing else.)
+applications: it can run published workflows and voice agents, and nothing else.) A project
+management key edits that one project and nothing outside it, and only an owner of the
+organization can create one.
 
 ```bash
 # hosted — nothing to install

@@ -327,7 +327,7 @@
       "manage": {
         "label": "Gestión del proyecto (MCP)",
         "short": "Gestión",
-        "description": "Acceso completo por API a este proyecto: agentes, credenciales, historial de ejecuciones. Solo para el servidor MCP y automatización de confianza."
+        "description": "Lee y edita solo este proyecto: agentes, credenciales, historial de ejecuciones. Para el servidor MCP y automatización de confianza. Solo un propietario de la organización puede crearla."
       }
     },
     "created": "Creada",
@@ -360,6 +360,7 @@
       "namePlaceholder": "p. ej., Production API Key",
       "typeLabel": "Tipo de clave",
       "manageWarning": "Esta clave tiene acceso completo al proyecto. No la pongas nunca en una aplicación, una página web o un widget.",
+      "manageOwnerOnly": "Solo un propietario de la organización puede crear una clave de gestión del proyecto.",
       "creating": "Creando...",
       "done": "Listo, he guardado la clave",
       "useInHeader": "Usa esta clave en el encabezado Authorization:"

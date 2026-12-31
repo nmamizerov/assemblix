@@ -15,7 +15,10 @@ from starlette.requests import HTTPConnection
 from assemblix_api.billing.credit_service import CreditService
 from assemblix_api.billing.rate_limit_service import RateLimitService
 from assemblix_api.billing.service import BillingService
-from assemblix_api.core.api_key_access import allowed_key_types_for
+from assemblix_api.core.api_key_access import (
+    allowed_key_types_for,
+    unscoped_key_allowed_for,
+)
 from assemblix_api.core.auth_context import AuthContext
 from assemblix_api.core.cel_evaluator import CELEvaluator
 from assemblix_api.core.node_registry import NodeRegistry
@@ -409,9 +412,10 @@ async def get_api_key_service(
 ) -> APIKeyService:
     """Build the request's ``APIKeyService``, bound to the matched route's key policy.
 
-    Every ``sk_`` token is verified through this service, so binding the allowed key
-    types here enforces them for all auth dependencies at once: a run-only key is
-    refused on any route that is not on the run surface (``core.api_key_access``).
+    Every ``sk_`` token is verified through this service, so binding the route's
+    policy here enforces it for all auth dependencies at once (``core.api_key_access``):
+    a run-only key is refused on any route that is not on the run surface, and no key
+    is resolved to a user without a project scope unless the route is listed for it.
     """
     return APIKeyService(
         api_key_repository,
@@ -419,6 +423,7 @@ async def get_api_key_service(
         project_repository,
         organization_repository,
         allowed_key_types=allowed_key_types_for(conn),
+        unscoped_allowed=unscoped_key_allowed_for(conn),
     )
 
 
@@ -866,10 +871,13 @@ async def get_current_user(
     user_service: UserService = Depends(get_user_service),
     api_key_service: APIKeyService = Depends(get_api_key_service),
 ) -> User:
-    """Resolve the current authenticated user.
+    """Resolve the current authenticated user, with no project scope.
 
     A token starting with 'sk_' is verified as an API key; otherwise it is
-    verified as a JWT.
+    verified as a JWT. A key resolves to the owner of its organization, so it is
+    accepted only on the routes listed in ``UNSCOPED_KEY_ROUTES`` and refused (403)
+    everywhere else. Use ``get_auth_context`` for anything that touches project data:
+    it carries the key's project.
     """
     token = credentials.credentials
 

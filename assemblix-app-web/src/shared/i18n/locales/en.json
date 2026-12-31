@@ -327,7 +327,7 @@
       "manage": {
         "label": "Project management (MCP)",
         "short": "Management",
-        "description": "Full API access to this project: agents, credentials, run history. For the MCP server and trusted automation only."
+        "description": "Reads and edits this project only: agents, credentials, run history. For the MCP server and trusted automation. Only an organization owner can create it."
       }
     },
     "created": "Created",
@@ -360,6 +360,7 @@
       "namePlaceholder": "e.g., Production API Key",
       "typeLabel": "Key type",
       "manageWarning": "This key has full access to the project. Never put it in an app, a web page or a widget.",
+      "manageOwnerOnly": "Only an owner of the organization can create a project management key.",
       "creating": "Creating...",
       "done": "Done, I've saved the key",
       "useInHeader": "Use this key in the Authorization header:"
