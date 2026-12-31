@@ -16,7 +16,7 @@ async def _register(api_client) -> SimpleNamespace:
     project_id = reg.json()["projectId"]
     key_resp = await api_client.post(
         "/api/api-keys/",
-        json={"projectId": project_id, "name": "e2e-key"},
+        json={"projectId": project_id, "name": "e2e-key", "keyType": "manage"},
         headers=jwt_headers,
     )
     assert key_resp.status_code == 201

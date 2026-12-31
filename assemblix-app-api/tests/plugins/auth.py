@@ -1,4 +1,4 @@
-"""Authentication fixtures: JWT user factory + ``sk_`` API key.
+"""Authentication fixtures: JWT user factory + ``sk_`` API keys (manage / run-only).
 
 Registered as a plugin from ``tests/conftest.py`` (``pytest_plugins``).
 """
@@ -66,9 +66,8 @@ def auth_headers(auth_user: SimpleNamespace) -> dict[str, str]:
     return {"Authorization": f"Bearer {auth_user.token}"}
 
 
-@pytest_asyncio.fixture
-async def api_key(db_session: Any, auth_user: SimpleNamespace) -> SimpleNamespace:
-    """Create an ``sk_`` API key for the user's default project.
+async def _mint_api_key(db_session: Any, project_id: Any, key_type: Any) -> SimpleNamespace:
+    """Create an ``sk_`` key of the given type through the real ``APIKeyService``.
 
     Returns ``SimpleNamespace(record, plain, headers)`` — ``plain`` is the raw key
     (only available at creation), ``headers`` are ready Bearer headers.
@@ -87,5 +86,28 @@ async def api_key(db_session: Any, auth_user: SimpleNamespace) -> SimpleNamespac
         ProjectRepository(db_session),
         OrganizationRepository(db_session),
     )
-    record, plain = await service.create_api_key(project_id=auth_user.project_id, name="test-key")
+    record, plain = await service.create_api_key(
+        project_id=project_id, name="test-key", key_type=key_type
+    )
     return SimpleNamespace(record=record, plain=plain, headers={"Authorization": f"Bearer {plain}"})
+
+
+@pytest_asyncio.fixture
+async def api_key(db_session: Any, auth_user: SimpleNamespace) -> SimpleNamespace:
+    """A project **management** ``sk_`` key for the user's default project.
+
+    This is the full-access key type (what the MCP server uses), so it reaches both
+    the management endpoints and the run endpoints. Use ``run_api_key`` for the
+    restricted run-only type.
+    """
+    from assemblix_api.enums import APIKeyType
+
+    return await _mint_api_key(db_session, auth_user.project_id, APIKeyType.MANAGE)
+
+
+@pytest_asyncio.fixture
+async def run_api_key(db_session: Any, auth_user: SimpleNamespace) -> SimpleNamespace:
+    """A **run-only** ``sk_`` key for the user's default project (the default type)."""
+    from assemblix_api.enums import APIKeyType
+
+    return await _mint_api_key(db_session, auth_user.project_id, APIKeyType.RUN)

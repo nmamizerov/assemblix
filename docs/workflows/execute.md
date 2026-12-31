@@ -34,8 +34,23 @@ each request:
 Authorization: Bearer sk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 ```
 
-Keep the key secret: it can execute any workflow in its project. A missing or invalid key
-returns `401`.
+A missing or invalid key returns `401`.
+
+#### Key types
+
+A key has one of two types, chosen when you create it:
+
+| Type | What it can do | Use it for |
+| --- | --- | --- |
+| **Run only** (`run`, the default) | Run the project's published workflows (`/execute`, `/execute/audio`), read the result of a run by its id (`/workflows/task/{executionId}`, `/executions/{executionId}/stream`), and mint voice-agent session tokens. Nothing else. | Your application: a backend that runs workflows for your users, a widget, a game. |
+| **Project management** (`manage`) | Everything the API offers for the key's project: authoring workflows, credentials, run history and traces, sessions, keys. | The [MCP server](https://github.com/nmamizerov/assemblix-aitools) and other trusted automation. |
+
+Everything on this page works with a run-only key unless noted. A run-only key that calls
+any other endpoint gets `403`.
+
+Keep keys secret either way: a run-only key can still run any published workflow in its
+project and spend its credits. Never put a project management key in an application, a web
+page, or anything else an end user can reach.
 
 ### Request body
 
@@ -170,6 +185,7 @@ cost/credit metadata.
 
 The execute response is a summary; the per-step detail isn't included in it. To inspect what
 each node received and returned, fetch the full run from `GET /api/executions/{executionId}`
+(this needs a [project management key](#key-types) — a run-only key cannot read traces)
 or open it in the execution viewer (see [Debugging → Replay and run history](debug.md#replay-and-run-history)).
 
 ![Execution viewer](../assets/execution_viewer.png)

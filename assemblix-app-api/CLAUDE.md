@@ -69,6 +69,14 @@ Config (incl. `DATABASE_URL`, `JWT_SECRET_KEY`, `ENCRYPTION_KEY`) is read from t
 - `assemblix_api/oauth/` — OAuth provider registry (Google).
 - `assemblix_api/core/encryption.py` — Encryption service for credentials storage.
 - `assemblix_api/core/settings.py` — `Settings` class via pydantic-settings, cached with `@lru_cache`.
+- `assemblix_api/core/api_key_access.py` — **API key types.** A key is `run` (default;
+  every key created before types existed) or `manage` (`enums.APIKeyType`). A `run` key may
+  call **only** the routes listed in `RUN_KEY_ROUTES`; everything else answers 403. The
+  check is deny-by-default and lives in `APIKeyService` (built per request by
+  `get_api_key_service` with the matched route's allowed types), so **a new endpoint is
+  closed to run keys unless you add it to `RUN_KEY_ROUTES` on purpose** — and that table is
+  only for starting a run and reading the result of a run, never for listing, editing or
+  revealing project data. `tests/integration/test_api_key_types.py` sweeps every route.
 - `assemblix_api/services/voice_agent_service.py` — Voice Agents: realtime conversational
   agents. A voice agent has **no graph** — the conversation runs against a speech-to-speech
   provider, and workflows attach only as observational analysis hooks referenced from its

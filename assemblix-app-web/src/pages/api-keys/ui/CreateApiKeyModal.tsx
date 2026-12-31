@@ -14,6 +14,8 @@ import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { AlertTriangle, Check, Copy } from "lucide-react";
 import { useCreateApiKeyMutation } from "@/entities/api-key";
+import type { ApiKeyType } from "@/entities/api-key";
+import { cn } from "@/shared/lib/utils";
 import { selectCurrentProjectId } from "@/entities/organization";
 import { toast } from "sonner";
 
@@ -24,6 +26,9 @@ type CreateApiKeyModalProps = {
 
 type Step = "create" | "show";
 
+// Run-only first: it is the default and the right choice for anything user-facing.
+const KEY_TYPES: ApiKeyType[] = ["run", "manage"];
+
 export const CreateApiKeyModal = ({
   open,
   onOpenChange,
@@ -31,6 +36,7 @@ export const CreateApiKeyModal = ({
   const { t } = useTranslation();
   const [step, setStep] = useState<Step>("create");
   const [name, setName] = useState("");
+  const [keyType, setKeyType] = useState<ApiKeyType>("run");
   const [apiKey, setApiKey] = useState("");
   const [copied, setCopied] = useState(false);
   const currentProjectId = useSelector(selectCurrentProjectId);
@@ -44,6 +50,7 @@ export const CreateApiKeyModal = ({
       const timer = setTimeout(() => {
         setStep("create");
         setName("");
+        setKeyType("run");
         setApiKey("");
         setCopied(false);
       }, 200);
@@ -65,6 +72,7 @@ export const CreateApiKeyModal = ({
     try {
       const result = await createApiKey({
         name: name.trim(),
+        keyType,
         projectId: currentProjectId,
       }).unwrap();
       setApiKey(result.apiKey);
@@ -119,6 +127,40 @@ export const CreateApiKeyModal = ({
                   autoFocus
                 />
               </div>
+              <div className="space-y-2">
+                <Label id="api-key-type-label">
+                  {t("apiKeys.modal.typeLabel")}
+                </Label>
+                <div
+                  role="radiogroup"
+                  aria-labelledby="api-key-type-label"
+                  className="space-y-2"
+                >
+                  {KEY_TYPES.map((type) => (
+                    <button
+                      key={type}
+                      type="button"
+                      role="radio"
+                      aria-checked={keyType === type}
+                      onClick={() => setKeyType(type)}
+                      disabled={isLoading}
+                      className={cn(
+                        "w-full rounded-lg border p-3 text-left transition-colors",
+                        keyType === type
+                          ? "border-primary bg-primary/5"
+                          : "border-border hover:bg-muted/50"
+                      )}
+                    >
+                      <span className="block text-sm font-medium text-foreground">
+                        {t(`apiKeys.types.${type}.label`)}
+                      </span>
+                      <span className="mt-1 block text-sm text-muted-foreground">
+                        {t(`apiKeys.types.${type}.description`)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
             <DialogFooter>
               <Button
@@ -150,6 +192,14 @@ export const CreateApiKeyModal = ({
                 </span>
                 <br />
                 {t("apiKeys.modal.saveDescription")}
+                {keyType === "manage" && (
+                  <>
+                    <br />
+                    <span className="font-semibold text-warning">
+                      {t("apiKeys.modal.manageWarning")}
+                    </span>
+                  </>
+                )}
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">

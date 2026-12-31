@@ -21,6 +21,7 @@ from assemblix_api.dto.responses.api_key import (
     APIKeyListResponse,
     APIKeyResponse,
 )
+from assemblix_api.enums import APIKeyType
 from assemblix_api.services.api_key_service import APIKeyService
 from assemblix_api.services.project_service import ProjectService
 
@@ -86,6 +87,12 @@ async def create_api_key(
 
     Key format: `sk_<32 hex chars>`, e.g. `sk_a1b2c3d4e5f67890123456789abcdef0`.
 
+    Key type (`keyType`):
+    - `run` (default) - can only run published workflows and voice agents and read
+      the result of a run. Use it in applications.
+    - `manage` - full API access to the project. Use it for the MCP server and
+      other trusted automation, and keep it out of anything user-facing.
+
     Usage:
     ```
     curl -H "Authorization: Bearer sk_a1b2c3d4e5f67890123456789abcdef0" \\
@@ -96,6 +103,7 @@ async def create_api_key(
     api_key, plain_key = await service.create_api_key(
         project_id=data.project_id,
         name=data.name,
+        key_type=data.key_type,
     )
 
     return APIKeyCreatedResponse(
@@ -103,6 +111,7 @@ async def create_api_key(
         name=api_key.name,
         api_key=plain_key,  # Returned only here!
         prefix=api_key.prefix,
+        key_type=APIKeyType(api_key.key_type),
         created_at=api_key.created_at,
     )
 

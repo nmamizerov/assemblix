@@ -10,6 +10,7 @@ from uuid import UUID
 from pydantic import ConfigDict, Field
 
 from assemblix_api.dto.base import DTOModel
+from assemblix_api.enums import APIKeyType
 
 
 class APIKeyResponse(DTOModel):
@@ -24,6 +25,9 @@ class APIKeyResponse(DTOModel):
     id: UUID = Field(description="Unique identifier of the API key")
     name: str = Field(description="User-defined name for the API key")
     prefix: str = Field(description="Prefix of the key for identification (e.g. 'sk_a1b2c3d4...')")
+    key_type: APIKeyType = Field(
+        description="What the key may do: 'run' (run-only) or 'manage' (full project API access)"
+    )
     is_active: bool = Field(
         description="Whether the API key is currently active and can be used for authentication"
     )
@@ -52,6 +56,9 @@ class APIKeyCreatedResponse(DTOModel):
         description="Full API key in plain text. Shown only ONCE at creation time — store it securely!"
     )
     prefix: str = Field(description="Prefix of the key for identification in the UI")
+    key_type: APIKeyType = Field(
+        description="What the key may do: 'run' (run-only) or 'manage' (full project API access)"
+    )
     created_at: datetime = Field(description="Timestamp when the API key was created")
 
     model_config = ConfigDict(
@@ -61,6 +68,7 @@ class APIKeyCreatedResponse(DTOModel):
                 "name": "Production API Key",
                 "api_key": "sk_a1b2c3d4e5f67890123456789abcdef0",
                 "prefix": "sk_a1b2c3d4...",
+                "key_type": "run",
                 "created_at": "2024-01-01T12:00:00",
             }
         }

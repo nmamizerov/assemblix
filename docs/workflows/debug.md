@@ -56,7 +56,10 @@ turns it into an interactive view:
 ## Replay and run history
 
 Debug mode is for live iteration; once a workflow is running for real, you'll want to review
-past runs and monitor active ones. Three endpoints cover that:
+past runs and monitor active ones. Three endpoints cover that. Run history and traces are
+project data, so listing and inspecting runs needs a
+[project management key](execute.md#key-types) (or your signed-in session); a run-only key
+can only attach to the stream of a run whose id it already has.
 
 - **Attach to a run's live stream** — `GET /api/executions/{executionId}/stream` subscribes to
   any execution's event stream, replaying from a `Last-Event-ID` cursor and then tailing live.
