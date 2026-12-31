@@ -897,6 +897,37 @@ async def get_current_user(
     return user
 
 
+async def get_session_user(
+    credentials: HTTPAuthorizationCredentials = Depends(_http_bearer),
+    user_service: UserService = Depends(get_user_service),
+    api_key_service: APIKeyService = Depends(get_api_key_service),
+) -> User:
+    """Resolve the signed-in user from a session token (JWT) only.
+
+    For account-level actions an API key must never perform, such as changing the
+    password: a valid ``sk_`` key of any type is refused with 403.
+    """
+    token = credentials.credentials
+
+    if token.startswith("sk_"):
+        # Verify first, so an invalid key still answers 401 and a run-only key gets
+        # the usual key-type refusal.
+        if await api_key_service.verify_api_key(token) is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Невалидный API ключ",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This action requires a signed-in session and is not available to API keys.",
+        )
+
+    user = await user_service.get_user_from_token(token)
+    structlog.contextvars.bind_contextvars(user_id=str(user.id), auth_method="jwt")
+    return user
+
+
 async def get_auth_context(
     credentials: HTTPAuthorizationCredentials = Depends(_http_bearer),
     user_service: UserService = Depends(get_user_service),

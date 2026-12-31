@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
 
 import jwt
+import structlog
 from fastapi import HTTPException, status
 from jwt import ExpiredSignatureError, PyJWTError
 from pwdlib import PasswordHash
@@ -30,6 +31,7 @@ if TYPE_CHECKING:
     from assemblix_api.dto.requests.auth import RegisterOrLoginRequest
 
 settings = get_settings()
+logger = structlog.get_logger(__name__)
 
 _password_hash = PasswordHash.recommended()
 
@@ -37,6 +39,23 @@ _password_hash = PasswordHash.recommended()
 @dataclass(frozen=True)
 class TokenData:
     sub: str
+    # Value of ``User.token_version`` the token was issued for. Tokens issued before
+    # the claim existed carry none and count as version 0.
+    token_version: int = 0
+
+
+def issue_access_token(user: User) -> str:
+    """Sign an access token for *user*, bound to their current ``token_version``."""
+    now = datetime.now(UTC)
+    exp = now + timedelta(minutes=settings.access_token_expire_minutes)
+    payload = {
+        "sub": str(user.id),
+        "email": user.email,
+        "ver": user.token_version,
+        "iat": int(now.timestamp()),
+        "exp": int(exp.timestamp()),
+    }
+    return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
 
 
 @dataclass(frozen=True)
@@ -185,7 +204,7 @@ class UserService:
             utm_term=utm_term,
         )
 
-        token = self._create_access_token(user_id=user.id, email=user.email)
+        token = self.create_access_token(user)
 
         return user, token, organization_id, project_id
 
@@ -217,7 +236,7 @@ class UserService:
                 utm_content=data.utm_content,
                 utm_term=data.utm_term,
             )
-            token = self._create_access_token(user_id=user.id, email=user.email)
+            token = self.create_access_token(user)
             return RegisterOrLoginResult(
                 action="registered",
                 token=token,
@@ -241,7 +260,7 @@ class UserService:
             return RegisterOrLoginResult(action="account_exists")
 
         await self._users.touch_last_login(existing)
-        token = self._create_access_token(user_id=existing.id, email=existing.email)
+        token = self.create_access_token(existing)
         return RegisterOrLoginResult(
             action="logged_in",
             token=token,
@@ -283,7 +302,7 @@ class UserService:
 
         await self._users.touch_last_login(user)
 
-        return self._create_access_token(user_id=user.id, email=user.email)
+        return self.create_access_token(user)
 
     def decode_and_validate_token(self, token: str) -> TokenData:
         try:
@@ -316,7 +335,15 @@ class UserService:
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
-        return TokenData(sub=sub)
+        version = payload.get("ver", 0)
+        if not isinstance(version, int) or isinstance(version, bool):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Некорректный токен",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
+        return TokenData(sub=sub, token_version=version)
 
     async def get_user_from_token(self, token: str) -> User:
         token_data = self.decode_and_validate_token(token)
@@ -340,6 +367,13 @@ class UserService:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Пользователь деактивирован",
+            )
+        # Issued before the last password change → the session is over.
+        if token_data.token_version != user.token_version:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Сессия завершена, войдите заново",
+                headers={"WWW-Authenticate": "Bearer"},
             )
         return user
 
@@ -368,13 +402,35 @@ class UserService:
 
         return user
 
-    def _create_access_token(self, *, user_id: UUID, email: str) -> str:
-        now = datetime.now(UTC)
-        exp = now + timedelta(minutes=settings.access_token_expire_minutes)
-        payload = {
-            "sub": str(user_id),
-            "email": email,
-            "iat": int(now.timestamp()),
-            "exp": int(exp.timestamp()),
-        }
-        return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
+    def create_access_token(self, user: User) -> str:
+        return issue_access_token(user)
+
+    async def change_password(self, user: User, *, current_password: str, new_password: str) -> str:
+        """Replace the user's password and return a fresh access token.
+
+        The current password must match. Bumping ``token_version`` invalidates every
+        access token issued before the change, on all devices; the returned token is
+        the only one that keeps working.
+        """
+        if not user.password_hash:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="У аккаунта нет пароля: вход выполняется через внешний сервис",
+            )
+
+        # 400 rather than 401: the caller is authenticated, and clients treat 401
+        # as "session expired".
+        if not _password_hash.verify(current_password, user.password_hash):
+            logger.warning("auth.password_change_refused", user_id=str(user.id))
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Неверный текущий пароль",
+            )
+
+        user = await self._users.update(
+            user,
+            password_hash=_password_hash.hash(new_password),
+            token_version=user.token_version + 1,
+        )
+        logger.info("auth.password_changed", user_id=str(user.id))
+        return self.create_access_token(user)
