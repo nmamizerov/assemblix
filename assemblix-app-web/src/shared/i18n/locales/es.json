@@ -87,6 +87,25 @@
       "emailNotVerified": "Correo electrónico no verificado",
       "emailNotVerifiedDescription": "Por favor, verifica tu correo electrónico en tu cuenta de Google.",
       "cancelled": "Inicio de sesión cancelado por el usuario"
+    },
+    "recovery": {
+      "title": "¿Olvidaste tu contraseña?",
+      "description": "Introduce el correo de tu cuenta y te enviaremos un enlace para crear una nueva contraseña.",
+      "send": "Enviar enlace",
+      "sentTitle": "Revisa tu correo",
+      "sentDescription": "Si existe una cuenta con la dirección {{email}}, le hemos enviado un enlace. Funciona una sola vez y caduca pronto.",
+      "backToLogin": "Volver a iniciar sesión",
+      "unavailable": "La recuperación de contraseña por correo no está configurada en este servidor. Consulta a tu administrador.",
+      "tooManyAttempts": "Demasiados intentos. Inténtalo de nuevo en unos minutos.",
+      "requestError": "No se pudo enviar la solicitud. Inténtalo más tarde.",
+      "newPasswordTitle": "Nueva contraseña",
+      "newPasswordDescription": "Al guardar se cerrará la sesión en todos los dispositivos.",
+      "savePassword": "Guardar contraseña",
+      "resetSuccess": "Contraseña cambiada. Inicia sesión con la nueva contraseña.",
+      "resetError": "No se pudo cambiar la contraseña. Inténtalo más tarde.",
+      "invalidLinkTitle": "El enlace ya no funciona",
+      "invalidLinkDescription": "Ha caducado o ya se ha utilizado.",
+      "requestNewLink": "Solicitar un nuevo enlace"
     }
   },
   "header": {
@@ -95,7 +114,8 @@
     "darkTheme": "Tema oscuro",
     "language": "Idioma",
     "help": "Ayuda",
-    "organizationSettings": "Configuración de la organización"
+    "organizationSettings": "Configuración de la organización",
+    "changePassword": "Cambiar contraseña"
   },
   "sidebar": {
     "agents": "Agentes",
@@ -536,7 +556,7 @@
   },
   "settings": {
     "title": "Configuración",
-    "subtitle": "Paleta de colores utilizada en el sistema",
+    "subtitle": "Tema, idioma y contraseña",
     "theme": "Tema",
     "lightTheme": "Claro",
     "darkTheme": "Oscuro",
@@ -565,14 +585,6 @@
       "apiKeys": "Claves API",
       "credentials": "Credenciales",
       "notifications": "Notificaciones"
-    },
-    "colorCategories": {
-      "basic": "Colores básicos",
-      "accents": "Acentos",
-      "statuses": "Estados",
-      "workflowNodes": "Nodos del flujo de trabajo",
-      "borders": "Bordes y elementos",
-      "sidebar": "Barra lateral"
     }
   },
   "notifications": {

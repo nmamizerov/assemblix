@@ -6,6 +6,9 @@ import type {
   RegisterOrLoginResponse,
   TokenResponse,
   ChangePasswordRequest,
+  AuthConfig,
+  ForgotPasswordRequest,
+  ResetPasswordRequest,
   User,
   UpdateUserRequest,
   GoogleOAuthRequest,
@@ -49,6 +52,26 @@ export const authApi = baseApi.injectEndpoints({
         body,
       }),
     }),
+    getAuthConfig: build.query<AuthConfig, void>({
+      query: () => ({
+        url: "/auth/config",
+        method: "GET",
+      }),
+    }),
+    forgotPassword: build.mutation<void, ForgotPasswordRequest>({
+      query: (body) => ({
+        url: "/auth/forgot-password",
+        method: "POST",
+        body,
+      }),
+    }),
+    resetPassword: build.mutation<void, ResetPasswordRequest>({
+      query: (body) => ({
+        url: "/auth/reset-password",
+        method: "POST",
+        body,
+      }),
+    }),
     registerOrLogin: build.mutation<RegisterOrLoginResponse, RegisterOrLoginRequest>({
       query: (body) => ({
         url: "/auth/register-or-login",
@@ -85,4 +108,7 @@ export const {
   useMeQuery,
   useUpdateMeMutation,
   useChangePasswordMutation,
+  useGetAuthConfigQuery,
+  useForgotPasswordMutation,
+  useResetPasswordMutation,
 } = authApi;

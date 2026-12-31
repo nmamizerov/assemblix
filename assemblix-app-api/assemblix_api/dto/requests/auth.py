@@ -174,3 +174,20 @@ class ChangePasswordRequest(DTOModel):
         if self.new_password == self.current_password:
             raise ValueError("The new password must differ from the current one")
         return self
+
+
+class ForgotPasswordRequest(DTOModel):
+    """Ask for a password recovery link."""
+
+    email: EmailStr = Field(description="Email address of the account")
+
+
+class ResetPasswordRequest(DTOModel):
+    """Set a new password with the token from a recovery link."""
+
+    token: str = Field(min_length=20, max_length=200, description="Token from the emailed link")
+    new_password: str = Field(
+        min_length=8,
+        max_length=128,
+        description="The new password, 8-128 characters",
+    )

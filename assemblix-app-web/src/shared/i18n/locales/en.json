@@ -87,6 +87,25 @@
       "emailNotVerified": "Email not verified",
       "emailNotVerifiedDescription": "Please verify your email in your Google account.",
       "cancelled": "Sign-in cancelled by user"
+    },
+    "recovery": {
+      "title": "Forgot your password?",
+      "description": "Enter the email of your account and we will send a link to set a new password.",
+      "send": "Send link",
+      "sentTitle": "Check your inbox",
+      "sentDescription": "If an account with the address {{email}} exists, we have sent a link to it. The link works once and expires soon.",
+      "backToLogin": "Back to sign in",
+      "unavailable": "Password recovery by email is not set up on this server. Ask your administrator.",
+      "tooManyAttempts": "Too many attempts. Try again in a few minutes.",
+      "requestError": "Could not send the request. Try again later.",
+      "newPasswordTitle": "Set a new password",
+      "newPasswordDescription": "After saving you will be signed out on all devices.",
+      "savePassword": "Save password",
+      "resetSuccess": "Password changed. Sign in with the new password.",
+      "resetError": "Could not change the password. Try again later.",
+      "invalidLinkTitle": "The link no longer works",
+      "invalidLinkDescription": "It has expired or has already been used.",
+      "requestNewLink": "Request a new link"
     }
   },
   "header": {
@@ -95,7 +114,8 @@
     "darkTheme": "Dark Theme",
     "language": "Language",
     "help": "Help",
-    "organizationSettings": "Organization settings"
+    "organizationSettings": "Organization settings",
+    "changePassword": "Change password"
   },
   "sidebar": {
     "agents": "Agents",
@@ -536,7 +556,7 @@
   },
   "settings": {
     "title": "Settings",
-    "subtitle": "Color palette used in the system",
+    "subtitle": "Theme, language and password",
     "theme": "Theme",
     "lightTheme": "Light",
     "darkTheme": "Dark",
@@ -565,14 +585,6 @@
       "apiKeys": "API keys",
       "credentials": "Credentials",
       "notifications": "Notifications"
-    },
-    "colorCategories": {
-      "basic": "Basic Colors",
-      "accents": "Accents",
-      "statuses": "Statuses",
-      "workflowNodes": "Workflow Nodes",
-      "borders": "Borders and Elements",
-      "sidebar": "Sidebar"
     }
   },
   "notifications": {

@@ -8,6 +8,9 @@ export {
   useMeQuery,
   useUpdateMeMutation,
   useChangePasswordMutation,
+  useGetAuthConfigQuery,
+  useForgotPasswordMutation,
+  useResetPasswordMutation,
 } from "./api/auth.api";
 export {
   sessionSlice,
@@ -24,6 +27,9 @@ export type {
   RegisterOrLoginResponse,
   TokenResponse,
   ChangePasswordRequest,
+  AuthConfig,
+  ForgotPasswordRequest,
+  ResetPasswordRequest,
   User,
   UserOnboarding,
   UpdateUserRequest,

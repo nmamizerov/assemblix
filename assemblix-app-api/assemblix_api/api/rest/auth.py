@@ -4,9 +4,11 @@ Auth REST endpoints: registration and login.
 
 from __future__ import annotations
 
+import hashlib
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from assemblix_api.billing.rate_limit_backends import (
     InMemoryRateLimitBackend,
@@ -18,26 +20,34 @@ from assemblix_api.core.settings import get_settings
 from assemblix_api.database.models.user import User
 from assemblix_api.dependencies import (
     get_current_user,
+    get_db_session,
+    get_email_sender,
     get_oauth_service,
+    get_password_reset_service,
     get_session_user,
     get_user_service,
 )
 from assemblix_api.dto.requests.auth import (
     ChangePasswordRequest,
+    ForgotPasswordRequest,
     LoginRequest,
     OAuthTokenRequest,
     RegisterOrLoginRequest,
     RegisterRequest,
+    ResetPasswordRequest,
     UpdateUserRequest,
 )
 from assemblix_api.dto.responses.auth import (
+    AuthConfigResponse,
     RegisterOrLoginResponse,
     RegisterResponse,
     TokenResponse,
     UserPublic,
 )
 from assemblix_api.enums import OAuthProvider
+from assemblix_api.external.email import EmailSender
 from assemblix_api.services.oauth_service import OAuthService
+from assemblix_api.services.password_reset_service import PasswordResetService, deliver
 from assemblix_api.services.user_service import UserService
 
 settings = get_settings()
@@ -256,6 +266,93 @@ async def change_password(
         token_type="bearer",
         expires_in=settings.access_token_expire_minutes * 60,
     )
+
+
+def _require_mail(email_sender: EmailSender | None) -> EmailSender:
+    """Password recovery exists only on servers with outgoing mail configured."""
+    if email_sender is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Password recovery is not available on this server",
+        )
+    return email_sender
+
+
+@router.get(
+    "/config",
+    response_model=AuthConfigResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def get_auth_config(
+    email_sender: EmailSender | None = Depends(get_email_sender),
+) -> AuthConfigResponse:
+    """Public sign-in options: lets the login page hide what the server cannot do."""
+    return AuthConfigResponse(password_reset_enabled=email_sender is not None)
+
+
+@router.post("/forgot-password", status_code=status.HTTP_204_NO_CONTENT)
+async def forgot_password(
+    payload: ForgotPasswordRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    session: AsyncSession = Depends(get_db_session),
+    email_sender: EmailSender | None = Depends(get_email_sender),
+    password_reset_service: PasswordResetService = Depends(get_password_reset_service),
+) -> Response:
+    """
+    Email a one-time password recovery link.
+
+    Always answers 204, whether or not the address belongs to an account, so the
+    endpoint cannot be used to find out who is registered. The mail is sent after
+    the response. Requests are limited per IP (429) and per address (silently).
+    """
+    sender = _require_mail(email_sender)
+    backend = await _get_rate_limit_backend()
+    await _enforce_login_rate_limit(
+        backend, ip=_client_ip(request), limit=settings.login_rate_limit_per_5min
+    )
+
+    email = str(payload.email)
+    address_key = hashlib.sha256(email.lower().encode()).hexdigest()[:32]
+    within_limit = await backend.hit(
+        key=f"auth:forgot-password:{address_key}",
+        limit=settings.password_reset_rate_limit_per_hour,
+        window_seconds=3600,
+    )
+    if within_limit:
+        message = await password_reset_service.request_reset(
+            email=email, accept_language=request.headers.get("Accept-Language")
+        )
+        if message is not None:
+            # Background tasks run before the session dependency commits: make the
+            # link valid first, and do not hold a transaction while mail is sent.
+            await session.commit()
+            background_tasks.add_task(deliver, sender, message)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/reset-password", status_code=status.HTTP_204_NO_CONTENT)
+async def reset_password(
+    payload: ResetPasswordRequest,
+    request: Request,
+    email_sender: EmailSender | None = Depends(get_email_sender),
+    password_reset_service: PasswordResetService = Depends(get_password_reset_service),
+) -> Response:
+    """
+    Set a new password with the token from a recovery link.
+
+    The token works once and expires. On success every earlier session of the
+    account stops working; the user signs in again with the new password.
+    """
+    _require_mail(email_sender)
+    backend = await _get_rate_limit_backend()
+    await _enforce_login_rate_limit(
+        backend, ip=_client_ip(request), limit=settings.login_rate_limit_per_5min
+    )
+    await password_reset_service.reset_password(
+        token=payload.token, new_password=payload.new_password
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post(

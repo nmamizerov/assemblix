@@ -200,6 +200,39 @@ class Settings(BaseSettings):
         os.getenv("PASSWORD_CHANGE_RATE_LIMIT_PER_5MIN", "5")
     )
 
+    # Outgoing email. Optional: with no provider set, features that need mail
+    # (password recovery) are switched off. Providers: "unisender_go" or "smtp".
+    email_provider: str = os.getenv("EMAIL_PROVIDER", "")
+    email_from: str = os.getenv("EMAIL_FROM", "")
+    email_from_name: str = os.getenv("EMAIL_FROM_NAME", "Assemblix")
+    # Unisender Go (transactional) — a separate product from classic Unisender,
+    # with its own account and API key.
+    unisender_go_api_key: str = os.getenv("UNISENDER_GO_API_KEY", "")
+    unisender_go_api_url: str = os.getenv(
+        "UNISENDER_GO_API_URL", "https://goapi.unisender.ru/ru/transactional/api/v1"
+    )
+    # Both must first be enabled for the account by Unisender support; until then
+    # the API refuses them, so they are off by default.
+    unisender_go_skip_unsubscribe: bool = (
+        os.getenv("UNISENDER_GO_SKIP_UNSUBSCRIBE", "false").lower() == "true"
+    )
+    unisender_go_disable_tracking: bool = (
+        os.getenv("UNISENDER_GO_DISABLE_TRACKING", "false").lower() == "true"
+    )
+    smtp_host: str = os.getenv("SMTP_HOST", "")
+    smtp_port: int = int(os.getenv("SMTP_PORT", "465"))
+    smtp_username: str = os.getenv("SMTP_USERNAME", "")
+    smtp_password: str = os.getenv("SMTP_PASSWORD", "")
+    smtp_security: str = os.getenv("SMTP_SECURITY", "ssl")  # ssl | starttls | none
+
+    # Password recovery by email.
+    password_reset_token_ttl_minutes: int = int(os.getenv("PASSWORD_RESET_TOKEN_TTL_MINUTES", "30"))
+    # Recovery emails per address per hour; further requests get the same answer
+    # but send nothing.
+    password_reset_rate_limit_per_hour: int = int(
+        os.getenv("PASSWORD_RESET_RATE_LIMIT_PER_HOUR", "3")
+    )
+
     # Global wall-clock limit for a single workflow run (seconds). Guards against
     # never-ending workflows (agent loops, slow external calls).
     workflow_execution_timeout_seconds: int = int(

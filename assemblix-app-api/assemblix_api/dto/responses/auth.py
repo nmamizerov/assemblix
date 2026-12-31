@@ -81,3 +81,11 @@ class UserPublic(DTOModel):
         default=None,
         description="Authentication provider used (e.g. 'google', 'email')",
     )
+
+
+class AuthConfigResponse(DTOModel):
+    """Public sign-in options the web app needs before the user is authenticated."""
+
+    password_reset_enabled: bool = Field(
+        description="Whether password recovery by email is available on this server"
+    )

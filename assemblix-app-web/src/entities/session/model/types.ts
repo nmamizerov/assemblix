@@ -19,6 +19,20 @@ export interface TokenResponse {
   accessToken: string;
 }
 
+export interface AuthConfig {
+  /** Whether password recovery by email is available on this server. */
+  passwordResetEnabled: boolean;
+}
+
+export interface ForgotPasswordRequest {
+  email: string;
+}
+
+export interface ResetPasswordRequest {
+  token: string;
+  newPassword: string;
+}
+
 export interface ChangePasswordRequest {
   currentPassword: string;
   newPassword: string;

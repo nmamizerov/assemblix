@@ -27,6 +27,7 @@ from .node_template import NodeTemplate
 from .notification_channel import NotificationChannel
 from .organization import Organization
 from .organization_user import OrganizationUser
+from .password_reset_token import PasswordResetToken
 from .payment import Payment, PaymentStatus
 from .project import Project
 from .user import User
@@ -84,4 +85,6 @@ __all__ = [
     # Voice Agent
     "VoiceAgent",
     "VoiceSession",
+    # Auth
+    "PasswordResetToken",
 ]

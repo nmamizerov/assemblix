@@ -4,6 +4,7 @@ import asyncio
 from collections.abc import AsyncGenerator, AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
+from functools import lru_cache
 from uuid import UUID
 
 import structlog
@@ -19,6 +20,7 @@ from assemblix_api.core.api_key_access import allowed_key_types_for
 from assemblix_api.core.auth_context import AuthContext
 from assemblix_api.core.cel_evaluator import CELEvaluator
 from assemblix_api.core.node_registry import NodeRegistry
+from assemblix_api.core.settings import get_settings
 from assemblix_api.database import get_async_session
 from assemblix_api.database.engine import get_async_engine
 from assemblix_api.database.models.organization import Organization
@@ -61,6 +63,9 @@ from assemblix_api.database.repositories.organization_repository import (
 from assemblix_api.database.repositories.organization_user_repository import (
     OrganizationUserRepository,
 )
+from assemblix_api.database.repositories.password_reset_token_repository import (
+    PasswordResetTokenRepository,
+)
 from assemblix_api.database.repositories.payment_repository import PaymentRepository
 from assemblix_api.database.repositories.project_repository import ProjectRepository
 from assemblix_api.database.repositories.user_repository import UserRepository
@@ -70,6 +75,7 @@ from assemblix_api.database.repositories.workflow_repository import WorkflowRepo
 from assemblix_api.execution.credential_resolver import CredentialResolver
 from assemblix_api.execution.debug_event_manager import DebugEventManager
 from assemblix_api.execution.workflow_executor import WorkflowExecutor
+from assemblix_api.external.email import EmailSender, build_email_sender
 from assemblix_api.schemas.execution import AudioInput, ExecutionContext
 from assemblix_api.services.api_key_service import APIKeyService
 from assemblix_api.services.avatar_service import AvatarService
@@ -86,6 +92,7 @@ from assemblix_api.services.notification_channel_service import (
 )
 from assemblix_api.services.oauth_service import OAuthService
 from assemblix_api.services.organization_service import OrganizationService
+from assemblix_api.services.password_reset_service import PasswordResetService
 from assemblix_api.services.payment_service import PaymentService
 from assemblix_api.services.project_service import ProjectService
 from assemblix_api.services.user_service import UserService
@@ -160,6 +167,12 @@ async def get_user_repository(
     session: AsyncSession = Depends(get_db_session),
 ) -> UserRepository:
     return UserRepository(session)
+
+
+async def get_password_reset_token_repository(
+    session: AsyncSession = Depends(get_db_session),
+) -> PasswordResetTokenRepository:
+    return PasswordResetTokenRepository(session)
 
 
 async def get_workflow_repository(
@@ -398,6 +411,23 @@ async def get_execution_tracer_service(
     execution_step_repository: ExecutionStepRepository = Depends(get_execution_step_repository),
 ) -> ExecutionTracerService:
     return ExecutionTracerService(execution_step_repository)
+
+
+async def get_password_reset_service(
+    user_repository: UserRepository = Depends(get_user_repository),
+    token_repository: PasswordResetTokenRepository = Depends(get_password_reset_token_repository),
+) -> PasswordResetService:
+    return PasswordResetService(user_repository, token_repository)
+
+
+@lru_cache
+def _configured_email_sender() -> EmailSender | None:
+    return build_email_sender(get_settings())
+
+
+def get_email_sender() -> EmailSender | None:
+    """The configured mail sender, or ``None`` when outgoing mail is off."""
+    return _configured_email_sender()
 
 
 async def get_api_key_service(
