@@ -104,3 +104,18 @@ class NotificationChannelType(str, Enum):
 
     TELEGRAM = "TELEGRAM"
     # SLACK = "SLACK"  # future
+
+
+class APIKeyType(str, Enum):
+    """What an API key is allowed to do (see ``core/api_key_access.py``).
+
+    * ``RUN`` — run-only. Runs published workflows and voice agents and reads the
+      result of a run; every other endpoint refuses it. The default type, and the
+      right one for anything an application or an end user's device talks through.
+    * ``MANAGE`` — full API access to the key's project (authoring, credentials,
+      run history, …). For the MCP server and other trusted automation; must be
+      asked for explicitly when the key is created.
+    """
+
+    RUN = "run"
+    MANAGE = "manage"

@@ -38,7 +38,7 @@ async def _register_key_and_workflow(api_client) -> SimpleNamespace:
 
     key_resp = await api_client.post(
         "/api/api-keys/",
-        json={"projectId": project_id, "name": "exec-key"},
+        json={"projectId": project_id, "name": "exec-key", "keyType": "manage"},
         headers=jwt_headers,
     )
     assert key_resp.status_code == 201

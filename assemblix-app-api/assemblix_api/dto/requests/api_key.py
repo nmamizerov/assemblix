@@ -9,6 +9,7 @@ from uuid import UUID
 from pydantic import Field
 
 from assemblix_api.dto.base import DTOModel
+from assemblix_api.enums import APIKeyType
 
 
 class CreateAPIKeyRequest(DTOModel):
@@ -23,3 +24,12 @@ class CreateAPIKeyRequest(DTOModel):
         examples=["Production API Key", "Development Key", "Mobile App Key"],
     )
     project_id: UUID = Field(description="Project ID")
+    key_type: APIKeyType = Field(
+        default=APIKeyType.RUN,
+        description=(
+            "What the key may do. 'run' (default): only run published workflows and "
+            "voice agents and read the result of a run. 'manage': full API access to "
+            "the project (for the MCP server and other trusted automation)."
+        ),
+        examples=["run", "manage"],
+    )

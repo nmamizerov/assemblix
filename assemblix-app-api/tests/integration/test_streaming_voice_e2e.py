@@ -59,7 +59,9 @@ async def _setup(api_client) -> SimpleNamespace:
     project_id = reg.json()["projectId"]
     org_id = reg.json()["organizationId"]
     key_resp = await api_client.post(
-        "/api/api-keys/", json={"projectId": project_id, "name": "k"}, headers=jwt
+        "/api/api-keys/",
+        json={"projectId": project_id, "name": "k", "keyType": "manage"},
+        headers=jwt,
     )
     key = {"Authorization": f"Bearer {key_resp.json()['apiKey']}"}
     nodes, edges = _voice_stream_workflow()

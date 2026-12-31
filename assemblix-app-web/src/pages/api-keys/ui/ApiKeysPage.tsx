@@ -10,6 +10,7 @@ import {
 } from "@/entities/api-key";
 import type { ApiKey } from "@/entities/api-key";
 import { selectCurrentProjectId } from "@/entities/organization";
+import { cn } from "@/shared/lib/utils";
 import { CreateApiKeyModal } from "./CreateApiKeyModal";
 import { DeleteConfirmDialog } from "./DeleteConfirmDialog";
 import { toast } from "sonner";
@@ -125,6 +126,9 @@ export const ApiKeysPage = () => {
                         {t("apiKeys.key")}
                       </th>
                       <th className="px-6 py-4 text-left text-sm font-semibold text-foreground">
+                        {t("apiKeys.type")}
+                      </th>
+                      <th className="px-6 py-4 text-left text-sm font-semibold text-foreground">
                         {t("apiKeys.created")}
                       </th>
                       <th className="px-6 py-4 text-left text-sm font-semibold text-foreground">
@@ -158,6 +162,19 @@ export const ApiKeysPage = () => {
                           <code className="rounded bg-muted px-2 py-1 font-mono text-xs text-foreground">
                             {key.prefix}...
                           </code>
+                        </td>
+                        <td className="px-6 py-4">
+                          <span
+                            title={`${t(`apiKeys.types.${key.keyType}.label`)}. ${t(`apiKeys.types.${key.keyType}.description`)}`}
+                            className={cn(
+                              "inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium",
+                              key.keyType === "manage"
+                                ? "bg-warning/10 text-warning"
+                                : "bg-muted text-muted-foreground"
+                            )}
+                          >
+                            {t(`apiKeys.types.${key.keyType}.short`)}
+                          </span>
                         </td>
                         <td className="px-6 py-4 text-sm text-muted-foreground">
                           {formatDate(key.createdAt)}

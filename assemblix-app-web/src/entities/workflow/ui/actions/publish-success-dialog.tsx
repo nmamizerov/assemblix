@@ -118,6 +118,8 @@ export const PublishSuccessDialog = ({
     autoCreateAttemptedRef.current = true;
     createApiKey({
       name: `${workflowName} — integration`,
+      // An integration key only needs to run the published agent.
+      keyType: "run",
       projectId,
     })
       .unwrap()
@@ -143,6 +145,7 @@ export const PublishSuccessDialog = ({
     try {
       const res = await createApiKey({
         name: `${workflowName} — integration`,
+        keyType: "run",
         projectId,
       }).unwrap();
       setCreatedKey(res.apiKey);

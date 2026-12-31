@@ -10,10 +10,12 @@ import structlog
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+from starlette.requests import HTTPConnection
 
 from assemblix_api.billing.credit_service import CreditService
 from assemblix_api.billing.rate_limit_service import RateLimitService
 from assemblix_api.billing.service import BillingService
+from assemblix_api.core.api_key_access import allowed_key_types_for
 from assemblix_api.core.auth_context import AuthContext
 from assemblix_api.core.cel_evaluator import CELEvaluator
 from assemblix_api.core.node_registry import NodeRegistry
@@ -399,16 +401,24 @@ async def get_execution_tracer_service(
 
 
 async def get_api_key_service(
+    conn: HTTPConnection,
     api_key_repository: APIKeyRepository = Depends(get_api_key_repository),
     user_repository: UserRepository = Depends(get_user_repository),
     project_repository: ProjectRepository = Depends(get_project_repository),
     organization_repository: OrganizationRepository = Depends(get_organization_repository),
 ) -> APIKeyService:
+    """Build the request's ``APIKeyService``, bound to the matched route's key policy.
+
+    Every ``sk_`` token is verified through this service, so binding the allowed key
+    types here enforces them for all auth dependencies at once: a run-only key is
+    refused on any route that is not on the run surface (``core.api_key_access``).
+    """
     return APIKeyService(
         api_key_repository,
         user_repository,
         project_repository,
         organization_repository,
+        allowed_key_types=allowed_key_types_for(conn),
     )
 
 

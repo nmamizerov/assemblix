@@ -5,9 +5,11 @@ from __future__ import annotations
 import secrets
 from uuid import UUID
 
+import structlog
 from fastapi import HTTPException, status
 from pwdlib import PasswordHash
 
+from assemblix_api.core.api_key_access import KEY_TYPE_FORBIDDEN_DETAIL
 from assemblix_api.database.models.api_key import APIKey
 from assemblix_api.database.models.user import User
 from assemblix_api.database.repositories.api_key_repository import APIKeyRepository
@@ -16,6 +18,9 @@ from assemblix_api.database.repositories.organization_repository import (
 )
 from assemblix_api.database.repositories.project_repository import ProjectRepository
 from assemblix_api.database.repositories.user_repository import UserRepository
+from assemblix_api.enums import APIKeyType
+
+logger = structlog.get_logger(__name__)
 
 _password_hash = PasswordHash.recommended()
 
@@ -27,11 +32,20 @@ class APIKeyService:
         user_repository: UserRepository,
         project_repository: ProjectRepository,
         organization_repository: OrganizationRepository,
+        *,
+        allowed_key_types: frozenset[APIKeyType] | None = None,
     ):
+        """
+        ``allowed_key_types`` — the key types the current request's endpoint accepts
+        (from ``core.api_key_access``). A valid key of any other type is refused with
+        403 when it is verified. ``None`` means the service is used outside a request
+        (scripts, tests), so no type check is made; the DI factory always passes a set.
+        """
         self._api_keys = api_key_repository
         self._users = user_repository
         self._projects = project_repository
         self._organizations = organization_repository
+        self._allowed_key_types = allowed_key_types
 
     @staticmethod
     def generate_api_key() -> str:
@@ -51,9 +65,10 @@ class APIKeyService:
         self,
         project_id: UUID,
         name: str,
+        key_type: APIKeyType,
     ) -> tuple[APIKey, str]:
         """
-        Create a new API key for a project.
+        Create a new API key of the given type for a project.
 
         Returns (APIKey, plain_key); the plain-text key is exposed only here, once.
         """
@@ -66,6 +81,7 @@ class APIKeyService:
             name=name,
             key_hash=key_hash,
             prefix=prefix,
+            key_type=key_type.value,
         )
 
         return api_key, plain_key
@@ -103,7 +119,11 @@ class APIKeyService:
         return ctx[0] if ctx else None
 
     async def get_api_key_object(self, plain_key: str) -> APIKey | None:
-        """Resolve a plain API key to its APIKey object if valid and active."""
+        """Resolve a plain API key to its APIKey object if valid and active.
+
+        Raises 403 when the key is valid but its type may not call the current
+        endpoint (see ``allowed_key_types``).
+        """
         if not plain_key.startswith("sk_") or len(plain_key) != 35:
             return None
 
@@ -121,7 +141,32 @@ class APIKeyService:
         if not is_valid:
             return None
 
+        self._ensure_key_type_allowed(api_key)
         return api_key
+
+    def _ensure_key_type_allowed(self, api_key: APIKey) -> None:
+        """Refuse a verified key whose type the current endpoint does not accept."""
+        if self._allowed_key_types is None:
+            return
+
+        try:
+            key_type: APIKeyType | None = APIKeyType(api_key.key_type)
+        except ValueError:
+            # An unrecognised stored value grants nothing.
+            key_type = None
+
+        if key_type in self._allowed_key_types:
+            return
+
+        logger.warning(
+            "api_key.type_not_allowed",
+            api_key_id=str(api_key.id),
+            key_type=api_key.key_type,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=KEY_TYPE_FORBIDDEN_DETAIL,
+        )
 
     async def list_project_keys(
         self,

@@ -352,8 +352,10 @@ Billing/payments layer (separate EE license), off by default.
 You don't have to build everything by hand. **[assemblix-mcp][mcp-repo]** is an MCP server
 that lets Claude, Cursor, or any MCP client author workflows, run them, read execution
 traces, and manage voice agents on your behalf. **All it needs is one project API key** —
-grab an `sk_…` from the project's **API keys** page and you're done; there is nothing else
-to configure and no `projectId` to pass, because the key already identifies the project.
+create an `sk_…` key of type **Project management (MCP)** on the project's **API keys** page
+and you're done; there is nothing else to configure and no `projectId` to pass, because the
+key already identifies the project. (The default **Run only** key type is for your
+applications: it can run published workflows and voice agents, and nothing else.)
 
 ```bash
 # hosted — nothing to install

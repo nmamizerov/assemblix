@@ -317,6 +317,19 @@
     "noKeysDescription": "Create your first API key to start working with the API",
     "name": "Name",
     "key": "Key",
+    "type": "Type",
+    "types": {
+      "run": {
+        "label": "Run only",
+        "short": "Run only",
+        "description": "Runs published agents and voice agents and reads the result. Use it in your apps, widgets and games."
+      },
+      "manage": {
+        "label": "Project management (MCP)",
+        "short": "Management",
+        "description": "Full API access to this project: agents, credentials, run history. For the MCP server and trusted automation only."
+      }
+    },
     "created": "Created",
     "lastUsed": "Last Used",
     "requests": "Requests",
@@ -345,6 +358,8 @@
       "saveDescription": "It will not be shown again. If you lose it, you will need to create a new key.",
       "yourKey": "Your API Key",
       "namePlaceholder": "e.g., Production API Key",
+      "typeLabel": "Key type",
+      "manageWarning": "This key has full access to the project. Never put it in an app, a web page or a widget.",
       "creating": "Creating...",
       "done": "Done, I've saved the key",
       "useInHeader": "Use this key in the Authorization header:"

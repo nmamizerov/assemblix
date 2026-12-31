@@ -9,6 +9,8 @@ from uuid import UUID
 from sqlalchemy import ForeignKey, Index, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from assemblix_api.enums import APIKeyType
+
 from .base import Base, TimestampMixin, UUIDMixin
 
 if TYPE_CHECKING:
@@ -21,6 +23,9 @@ class APIKey(UUIDMixin, TimestampMixin, Base):
     bcrypt-hashed and shown only once, at creation.
 
     Key format: sk_<32 hex chars>
+
+    ``key_type`` decides what a key may call (``enums.APIKeyType``): ``run`` keys only
+    reach the run surface, ``manage`` keys have full API access to their project.
     """
 
     __tablename__ = "api_keys"
@@ -48,6 +53,15 @@ class APIKey(UUIDMixin, TimestampMixin, Base):
         nullable=False,
         index=True,
         comment="Key prefix for identification (sk_xxxxx...)",
+    )
+
+    # Access
+    key_type: Mapped[str] = mapped_column(
+        String(16),
+        default=APIKeyType.RUN.value,
+        server_default=APIKeyType.RUN.value,
+        nullable=False,
+        comment="What the key may do: 'run' (run-only) or 'manage' (full project API access)",
     )
 
     # Usage Tracking
@@ -79,4 +93,7 @@ class APIKey(UUIDMixin, TimestampMixin, Base):
     )
 
     def __repr__(self) -> str:
-        return f"<APIKey(id={self.id}, name={self.name}, prefix={self.prefix}, active={self.is_active})>"
+        return (
+            f"<APIKey(id={self.id}, name={self.name}, prefix={self.prefix}, "
+            f"type={self.key_type}, active={self.is_active})>"
+        )

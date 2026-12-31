@@ -9,6 +9,8 @@ The shape is two steps:
 2. **Your frontend** opens a WebSocket with that token and streams audio both ways.
 
 The key never reaches the browser, and the token is useless a minute after it is issued.
+A **run-only** key (the default [key type](../workflows/execute.md#key-types)) is all this
+needs — don't use a project management key for it.
 
 ## 1. Mint a session token
 
