@@ -164,25 +164,27 @@ export const ApiKeysPage = () => {
                           </code>
                         </td>
                         <td className="px-6 py-4">
-                          <span
-                            title={`${t(`apiKeys.types.${key.keyType}.label`)}. ${t(`apiKeys.types.${key.keyType}.description`)}`}
-                            className={cn(
-                              "inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium",
-                              key.keyType === "manage"
-                                ? "bg-warning/10 text-warning"
-                                : "bg-muted text-muted-foreground"
-                            )}
-                          >
-                            {t(`apiKeys.types.${key.keyType}.short`)}
-                          </span>
-                          {key.scope === "organization" && (
+                          <div className="flex flex-wrap gap-1">
                             <span
-                              title={t("apiKeys.scopes.organization.description")}
-                              className="ml-2 inline-flex whitespace-nowrap rounded-full bg-warning/10 px-2.5 py-0.5 text-xs font-medium text-warning"
+                              title={`${t(`apiKeys.types.${key.keyType}.label`)}. ${t(`apiKeys.types.${key.keyType}.description`)}`}
+                              className={cn(
+                                "inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium",
+                                key.keyType === "manage"
+                                  ? "bg-warning/10 text-warning"
+                                  : "bg-muted text-muted-foreground"
+                              )}
                             >
-                              {t("apiKeys.scopes.organization.short")}
+                              {t(`apiKeys.types.${key.keyType}.short`)}
                             </span>
-                          )}
+                            {key.scope === "organization" && (
+                              <span
+                                title={t("apiKeys.scopes.organization.description")}
+                                className="inline-flex whitespace-nowrap rounded-full bg-warning/10 px-2.5 py-0.5 text-xs font-medium text-warning"
+                              >
+                                {t("apiKeys.scopes.organization.short")}
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="px-6 py-4 text-sm text-muted-foreground">
                           {formatDate(key.createdAt)}
