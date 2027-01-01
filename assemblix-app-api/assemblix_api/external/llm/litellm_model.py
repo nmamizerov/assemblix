@@ -27,7 +27,7 @@ from pydantic_ai.providers.openai import OpenAIProvider
 
 from assemblix_api.core.settings import get_settings
 from assemblix_api.external.llm.agent_params import SAMPLING_FIELDS, validate_params
-from assemblix_api.external.llm.provider_config import get_provider_config
+from assemblix_api.external.llm.provider_config import get_provider_config, reject_env_reference
 from assemblix_api.external.voice.providers.yandex import split_credential
 
 # litellm must not flood our logs with debug output.
@@ -269,6 +269,9 @@ def build_litellm_model(
         response_format = {"type": "json_object"}
     cfg = get_provider_config(provider)
     settings = get_settings()
+    # The key comes from a stored user credential: refuse litellm's server-side
+    # reference forms (os.environ/NAME, oidc/...) before it can resolve them.
+    api_key = reject_env_reference(api_key)
 
     extra_headers: dict[str, str] | None = None
     if cfg.folder_scoped:

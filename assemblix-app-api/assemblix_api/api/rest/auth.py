@@ -15,6 +15,7 @@ from assemblix_api.billing.rate_limit_backends import (
     RateLimitBackend,
     RedisRateLimitBackend,
 )
+from assemblix_api.core.client_ip import resolve_client_ip
 from assemblix_api.core.redis_client import get_redis, is_redis_enabled
 from assemblix_api.core.settings import get_settings
 from assemblix_api.database.models.user import User
@@ -79,10 +80,30 @@ def _client_ip(request: Request) -> str:
     acceptable because the app is expected to run behind a trusted reverse proxy
     — matching the behaviour of the prior core/login_rate_limit.py module.
     """
-    forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+    return resolve_client_ip(
+        request.headers.get("X-Forwarded-For"),
+        request.client.host if request.client else None,
+    )
+
+
+async def _enforce_account_rate_limit(backend: RateLimitBackend, email: str) -> None:
+    """Count one sign-in attempt against the account, whatever address it came from.
+
+    The per-address limit alone does not stop a password being guessed from many
+    addresses. Raises 429 when the account's window is exceeded.
+    """
+    limit = settings.login_rate_limit_per_account_5min
+    if limit <= 0:
+        return
+    allowed = await backend.hit(
+        key=f"auth:account:{email.strip().lower()}", limit=limit, window_seconds=300
+    )
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many attempts, try again later",
+            headers={"Retry-After": "300"},
+        )
 
 
 async def _enforce_login_rate_limit(
@@ -157,6 +178,7 @@ async def register_or_login(
     ip = _client_ip(request)
     backend = await _get_rate_limit_backend()
     await _enforce_login_rate_limit(backend, ip=ip, limit=settings.login_rate_limit_per_5min)
+    await _enforce_account_rate_limit(backend, str(payload.email))
     result = await user_service.register_or_login(data=payload)
     return RegisterOrLoginResponse(
         action=result.action,
@@ -183,6 +205,7 @@ async def login(
     ip = _client_ip(request)
     backend = await _get_rate_limit_backend()
     await _enforce_login_rate_limit(backend, ip=ip, limit=settings.login_rate_limit_per_5min)
+    await _enforce_account_rate_limit(backend, str(payload.email))
     token = await user_service.login(email=str(payload.email), password=payload.password)
     return TokenResponse(
         access_token=token,

@@ -71,3 +71,22 @@ def resolve_api_base(provider: str) -> str | None:
     from assemblix_api.core.settings import get_settings
 
     return getattr(get_settings(), cfg.api_base_setting, None) or None
+
+
+def reject_env_reference(api_key: str) -> str:
+    """Return ``api_key`` unchanged, refusing litellm's ``os.environ/NAME`` / ``oidc/`` syntax.
+
+    litellm replaces a key of that form with the value of the server's environment
+    variable NAME and sends it as the bearer token. A key comes from a stored user
+    credential, so without this check a user could make the server send its own
+    secrets (JWT secret, encryption key, database URL) to the provider address.
+    """
+    if is_secret_reference(api_key):
+        raise ValueError("API key must be a literal value, not an environment reference")
+    return api_key
+
+
+def is_secret_reference(value: object) -> bool:
+    """True for a string litellm would resolve from the server side: ``os.environ/NAME``
+    (environment variable) or ``oidc/...`` (a workload identity token)."""
+    return isinstance(value, str) and value.strip().lower().startswith(("os.environ", "oidc/"))
