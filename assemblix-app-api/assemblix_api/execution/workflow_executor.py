@@ -200,6 +200,7 @@ class WorkflowExecutor:
                 execution_id=execution_id,
                 audio_input=audio_input,
                 voice_session_id=voice_session_id,
+                on_execution_created=on_execution_created,
             )
 
             # Bind execution context for all subsequent logs inside this task.
@@ -213,10 +214,6 @@ class WorkflowExecutor:
                 token_id=str(token_id) if token_id else None,
                 chat_session_id=str(chat_session_id) if chat_session_id else None,
             )
-
-            # 1.5. Notify caller that execution record has been created
-            if on_execution_created is not None:
-                await on_execution_created(execution.id)
 
             # 2. Execution loop
             (
@@ -314,6 +311,7 @@ class WorkflowExecutor:
         execution_id: UUID | None = None,
         audio_input: AudioInput | None = None,
         voice_session_id: UUID | None = None,
+        on_execution_created: Callable[[UUID], Awaitable[None]] | None = None,
     ) -> tuple[Execution, ExecutionContext, "ResumePoint | None"]:
         """
         Create (or load) execution record and build execution context.
@@ -545,11 +543,18 @@ class WorkflowExecutor:
         # a streaming-only run opens the buffer alone (no undrained queue).
         if is_debug:
             self._debug_event_manager.create_stream(execution.id)
+        elif stream_enabled:
+            self._debug_event_manager.open_buffer(execution.id)
+
+        # 12. Tell the caller the execution id. This must come after the stream is opened and
+        # before the wait below: the debug SSE needs the id to subscribe to this run's stream.
+        if on_execution_created is not None:
+            await on_execution_created(execution.id)
+
+        if is_debug:
             # Only the legacy single-request debug SSE waits for the client; a streaming run
             # (task=true) runs freely and the buffer lets a late subscriber catch up.
             await self._debug_event_manager.wait_for_client(execution.id, timeout=10.0)
-        elif stream_enabled:
-            self._debug_event_manager.open_buffer(execution.id)
 
         return execution, context, resume_point
 
