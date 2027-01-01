@@ -5,6 +5,50 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0](https://github.com/nmamizerov/assemblix/compare/v0.2.47...v0.3.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api-keys:** project management keys get 403 on /api/auth/me, /api/organizations/*, GET and POST /api/projects/, DELETE /api/projects/{id}, /api/api-keys/*, /api/billing/* and /api/config. Organization members who are not owners can no longer create project management keys.
+* **api-keys:** every API key created before this change becomes a run-only key. Integrations that only run workflows or voice agents keep working. Anything that used an existing key for management calls (the MCP server, scripts that list or edit workflows, read credentials or run history, or run drafts through /execute/debug) needs a new key of type `manage`.
+
+### Features
+
+* **api-keys:** add an organization-wide run-only key ([07a9b37](https://github.com/nmamizerov/assemblix/commit/07a9b37afdfeda64199db9b432f029ceab18a0d6))
+* **api-keys:** add an organization-wide run-only key ([1139c70](https://github.com/nmamizerov/assemblix/commit/1139c709aa74202625329957f731586403ec39ba))
+* **api-keys:** add run-only and project management key types ([cf72057](https://github.com/nmamizerov/assemblix/commit/cf72057c697ba1ca35a32ef9230ccf1d11b21f9a))
+* **api-keys:** keep API keys inside their own project ([6636842](https://github.com/nmamizerov/assemblix/commit/66368426500cb1786867890cc40038d88757a11d))
+* **auth:** add REGISTRATION_ENABLED to close sign-up ([43cd999](https://github.com/nmamizerov/assemblix/commit/43cd9992aeedeca276cc79af2a0a8bbacf73c299))
+* **auth:** add REGISTRATION_ENABLED to close sign-up ([4ec817f](https://github.com/nmamizerov/assemblix/commit/4ec817f0221a3c16eb70ad438c4a5596b8158b5f))
+* **auth:** let a signed-in user change their own password ([782ac9e](https://github.com/nmamizerov/assemblix/commit/782ac9ef7ee59f5f0ba7e45c1fdc2f2786fcb2e4))
+* **auth:** let a signed-in user change their own password ([e4a4b05](https://github.com/nmamizerov/assemblix/commit/e4a4b05edaccba1451d0ea305c1f19ebd8b5300a))
+* **auth:** recover a forgotten password by email ([5c4082e](https://github.com/nmamizerov/assemblix/commit/5c4082efcfab82347f2a2bcd1a51904a4b9480b9))
+* **auth:** recover a forgotten password by email ([12a74a6](https://github.com/nmamizerov/assemblix/commit/12a74a67d3ed2b94695b34ef437e2fdac314be69))
+
+
+### Bug Fixes
+
+* **agents:** validate model settings before saving and running agents ([8118a57](https://github.com/nmamizerov/assemblix/commit/8118a57b006ab33af8290e938d15b0243c9d4ea9))
+* **agents:** validate model settings before saving and running agents ([0985215](https://github.com/nmamizerov/assemblix/commit/0985215df44f6b4fe4b870868da8214ad00cf2f3))
+* **api-keys:** keep the key dialog inside a short window ([7693682](https://github.com/nmamizerov/assemblix/commit/7693682431eb3d13016b51a28b58f339644ae2c9))
+* **api:** accept fractional and boolean cascade timings in voice transcripts ([a17baa5](https://github.com/nmamizerov/assemblix/commit/a17baa5501cc3ac9562b5a3a7777fb75c2f082b1))
+* **api:** accept fractional and boolean cascade timings in voice transcripts ([995add2](https://github.com/nmamizerov/assemblix/commit/995add2634d5da12a5add397b9ebd35bb4621954))
+* **api:** pace outbound voice audio so long replies don't drop the call ([9314690](https://github.com/nmamizerov/assemblix/commit/93146903a260b14fd4407d4cb416fc279fbd684b))
+* **api:** pace outbound voice audio so long replies don't drop the call ([1671ca4](https://github.com/nmamizerov/assemblix/commit/1671ca44e19343ebf31583de0a34de913eba313c))
+* **api:** preserve shared END routing across workflow loop iterations ([2efcc23](https://github.com/nmamizerov/assemblix/commit/2efcc23909728a4cd6cddfcf39e69de123a2aa08))
+* **api:** propagate skipped branches on subsequent loop iterations ([2d16e57](https://github.com/nmamizerov/assemblix/commit/2d16e574051591b96a387cad64b697c4f750b850))
+* **auth:** limit sign-in per account, log the client address, refuse key references ([c36d957](https://github.com/nmamizerov/assemblix/commit/c36d95708656fa01c796461544208f566725c366))
+* **auth:** limit sign-in per account, log the client address, refuse key references ([440f260](https://github.com/nmamizerov/assemblix/commit/440f2607d7dfa7ccef2a52c3f920a3fff0796cfd))
+* **db:** chain the two latest migrations into a single head ([#126](https://github.com/nmamizerov/assemblix/issues/126)) ([0584f2b](https://github.com/nmamizerov/assemblix/commit/0584f2b45b19eaf33f5f43c9e6603367b969534f))
+* **executions:** subscribe each debug stream to its own run ([8ae955e](https://github.com/nmamizerov/assemblix/commit/8ae955e687a4879ebed98d62094866660de1cd21))
+* **executions:** subscribe each debug stream to its own run ([5f5d60d](https://github.com/nmamizerov/assemblix/commit/5f5d60df3e94997861188bde80d963f403e77ab5))
+
+
+### Documentation
+
+* describe REGISTRATION_ENABLED ([d996c75](https://github.com/nmamizerov/assemblix/commit/d996c7571b69abfaf64dc28a47954df13af0277c))
+
 ## [0.2.47](https://github.com/nmamizerov/assemblix/compare/v0.2.46...v0.2.47) (2026-11-17)
 
 
