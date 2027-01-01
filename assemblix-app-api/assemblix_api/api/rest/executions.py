@@ -146,8 +146,9 @@ async def _load_and_authorize(
 ) -> Workflow:
     """Shared entry checks for every execute variant (text and audio).
 
-    Loads the workflow (404), verifies the caller's token owns it (403; admins
-    bypass in debug), validates an optional existing session (400), applies the
+    Loads the workflow (404), verifies the caller's token owns it (403; a signed-in
+    admin bypasses it in debug, an API key never does), validates an optional
+    existing session (400), applies the
     billing/RPM check, and — for the sync path — resolves the latest published
     version. Returns the workflow that should actually run.
     """
@@ -160,8 +161,9 @@ async def _load_and_authorize(
         ) from e
 
     # Checked for all workflows (published and draft) to prevent unauthorized
-    # access to a workflow via API keys belonging to other projects. Admins may
-    # run any workflow in debug mode.
+    # access to a workflow via API keys belonging to other projects. Signed-in
+    # admins may run any workflow in debug mode; ``current_user`` is passed only
+    # for them, so a key of an admin-owned organization stays in its project.
     is_admin = bool(current_user and current_user.is_admin)
     if not is_admin and workflow.project_id != project_id_from_token:
         raise HTTPException(
@@ -588,7 +590,7 @@ async def execute_workflow_debug(
         chat_service=chat_service,
         billing_service=billing_service,
         project_service=project_service,
-        current_user=current_user,
+        current_user=current_user if token_id is None else None,
     )
 
     input_data = _build_input_data(request, is_debug=True)
@@ -707,7 +709,7 @@ async def execute_workflow_debug_audio(
         chat_service=chat_service,
         billing_service=billing_service,
         project_service=project_service,
-        current_user=current_user,
+        current_user=current_user if token_id is None else None,
     )
 
     input_data = _build_input_data(request, is_debug=True)

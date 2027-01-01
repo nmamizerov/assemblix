@@ -43,10 +43,29 @@ A key has one of two types, chosen when you create it:
 | Type | What it can do | Use it for |
 | --- | --- | --- |
 | **Run only** (`run`, the default) | Run the project's published workflows (`/execute`, `/execute/audio`), read the result of a run by its id (`/workflows/task/{executionId}`, `/executions/{executionId}/stream`), and mint voice-agent session tokens. Nothing else. | Your application: a backend that runs workflows for your users, a widget, a game. |
-| **Project management** (`manage`) | Everything the API offers for the key's project: authoring workflows, credentials, run history and traces, sessions, keys. | The [MCP server](https://github.com/nmamizerov/assemblix-aitools) and other trusted automation. |
+| **Project management** (`manage`) | Read and edit the data of the key's project: authoring workflows and voice agents, credentials, run history and traces, sessions. | The [MCP server](https://github.com/nmamizerov/assemblix-aitools) and other trusted automation. |
 
 Everything on this page works with a run-only key unless noted. A run-only key that calls
 any other endpoint gets `403`.
+
+Both types work only inside the key's own project. No API key can reach the account,
+organizations and their members, other projects, billing, or the API keys themselves, and
+no key can delete its project — those need a signed-in user, and a key gets `403` there.
+Only an owner of the organization can create a project management key; any member can
+create a run-only key.
+
+#### One key for a whole organization
+
+A run-only key normally works in one project. If you run workflows from many projects,
+an owner of the organization can instead create a run-only key for **all projects of the
+organization**: in the key dialog choose **Run only**, then **All projects of the
+organization** (API: `"scope": "organization"`). The key runs published workflows and
+voice agents of every project of that organization, including projects created later, and
+does nothing else. A workflow of another organization answers `404`.
+
+Such a key opens more if it leaks, so create a separate one for each service that needs
+it and delete the key of a service that no longer does. It is listed, marked
+**Whole organization**, on the API Keys page of every project.
 
 Keep keys secret either way: a run-only key can still run any published workflow in its
 project and spend its credits. Never put a project management key in an application, a web

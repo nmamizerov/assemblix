@@ -119,3 +119,17 @@ class APIKeyType(str, Enum):
 
     RUN = "run"
     MANAGE = "manage"
+
+
+class APIKeyScope(str, Enum):
+    """How much of an organization one API key reaches.
+
+    * ``PROJECT`` — one project. The default, and the only scope a ``manage`` key
+      can have.
+    * ``ORGANIZATION`` — every project of one organization, including projects
+      created later. Always a run-only key (``APIKeyType.RUN``): it runs workflows
+      and voice agents and reads the result of a run, nothing else.
+    """
+
+    PROJECT = "project"
+    ORGANIZATION = "organization"

@@ -15,7 +15,12 @@ from starlette.requests import HTTPConnection
 from assemblix_api.billing.credit_service import CreditService
 from assemblix_api.billing.rate_limit_service import RateLimitService
 from assemblix_api.billing.service import BillingService
-from assemblix_api.core.api_key_access import allowed_key_types_for
+from assemblix_api.core.api_key_access import (
+    KeyTarget,
+    allowed_key_types_for,
+    organization_key_target_for,
+    unscoped_key_allowed_for,
+)
 from assemblix_api.core.auth_context import AuthContext
 from assemblix_api.core.cel_evaluator import CELEvaluator
 from assemblix_api.core.node_registry import NodeRegistry
@@ -406,19 +411,52 @@ async def get_api_key_service(
     user_repository: UserRepository = Depends(get_user_repository),
     project_repository: ProjectRepository = Depends(get_project_repository),
     organization_repository: OrganizationRepository = Depends(get_organization_repository),
+    workflow_repository: WorkflowRepository = Depends(get_workflow_repository),
+    execution_repository: ExecutionRepository = Depends(get_execution_repository),
+    voice_agent_repository: VoiceAgentRepository = Depends(get_voice_agent_repository),
 ) -> APIKeyService:
     """Build the request's ``APIKeyService``, bound to the matched route's key policy.
 
-    Every ``sk_`` token is verified through this service, so binding the allowed key
-    types here enforces them for all auth dependencies at once: a run-only key is
-    refused on any route that is not on the run surface (``core.api_key_access``).
+    Every ``sk_`` token is verified through this service, so binding the route's
+    policy here enforces it for all auth dependencies at once (``core.api_key_access``):
+    a run-only key is refused on any route that is not on the run surface, and no key
+    is resolved to a user without a project scope unless the route is listed for it.
+
+    The service also gets a way to find the project of the object the request is
+    about, which is what an organization-wide key is checked against.
     """
+
+    async def target_project_lookup() -> UUID | None:
+        target = organization_key_target_for(conn)
+        if target is None:
+            return None
+        kind, raw_id = target
+        try:
+            target_id = UUID(raw_id)
+        except ValueError:
+            return None
+
+        if kind is KeyTarget.EXECUTION:
+            execution = await execution_repository.get_by_id(target_id)
+            if execution is None:
+                return None
+            kind, target_id = KeyTarget.WORKFLOW, execution.workflow_id
+
+        if kind is KeyTarget.WORKFLOW:
+            workflow = await workflow_repository.get_by_id(target_id)
+            return workflow.project_id if workflow else None
+
+        voice_agent = await voice_agent_repository.get_by_id(target_id)
+        return voice_agent.project_id if voice_agent else None
+
     return APIKeyService(
         api_key_repository,
         user_repository,
         project_repository,
         organization_repository,
         allowed_key_types=allowed_key_types_for(conn),
+        unscoped_allowed=unscoped_key_allowed_for(conn),
+        target_project_lookup=target_project_lookup,
     )
 
 
@@ -866,10 +904,13 @@ async def get_current_user(
     user_service: UserService = Depends(get_user_service),
     api_key_service: APIKeyService = Depends(get_api_key_service),
 ) -> User:
-    """Resolve the current authenticated user.
+    """Resolve the current authenticated user, with no project scope.
 
     A token starting with 'sk_' is verified as an API key; otherwise it is
-    verified as a JWT.
+    verified as a JWT. A key resolves to the owner of its organization, so it is
+    accepted only on the routes listed in ``UNSCOPED_KEY_ROUTES`` and refused (403)
+    everywhere else. Use ``get_auth_context`` for anything that touches project data:
+    it carries the key's project.
     """
     token = credentials.credentials
 
@@ -902,8 +943,9 @@ async def get_session_user(
     token = credentials.credentials
 
     if token.startswith("sk_"):
-        # Verify first, so an invalid key still answers 401 and a run-only key gets
-        # the usual key-type refusal.
+        # Verify first, so an invalid key still answers 401. A valid key of either
+        # type is already refused during verification (this route is not open to
+        # keys); the refusal below is a backstop.
         if await api_key_service.verify_api_key(token) is None:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
@@ -942,7 +984,10 @@ async def get_auth_context(
             )
         user, api_key = ctx
         structlog.contextvars.bind_contextvars(user_id=str(user.id), auth_method="api_key")
-        return AuthContext(user=user, scoped_project_id=api_key.project_id)
+        return AuthContext(
+            user=user,
+            scoped_project_id=await api_key_service.resolve_project_id(api_key),
+        )
 
     user = await user_service.get_user_from_token(token)
     structlog.contextvars.bind_contextvars(user_id=str(user.id), auth_method="jwt")
@@ -1025,7 +1070,7 @@ async def get_project_id_from_token(
                 detail="Невалидный API ключ",
                 headers={"WWW-Authenticate": "Bearer"},
             )
-        return api_key.project_id
+        return await api_key_service.resolve_project_id(api_key)
 
     project_id_header = request.headers.get("X-Project-Id")
     if not project_id_header:
@@ -1063,7 +1108,7 @@ async def get_project_id_from_token_with_access_check(
                 detail="Невалидный API ключ",
                 headers={"WWW-Authenticate": "Bearer"},
             )
-        return api_key.project_id
+        return await api_key_service.resolve_project_id(api_key)
 
     project_id_header = request.headers.get("X-Project-Id")
     if not project_id_header:

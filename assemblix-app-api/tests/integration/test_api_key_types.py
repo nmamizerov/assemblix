@@ -9,7 +9,8 @@ Cases covered (agreed scope of the change):
 * a ``run`` key is refused (403) on everything except the run surface — checked both
   on a named list of sensitive endpoints and by sweeping every route of the app;
 * a ``run`` key cannot mint or delete keys (no privilege escalation);
-* a ``manage`` key keeps project-wide access, and can also run workflows;
+* a ``manage`` key keeps access to its project's data, and can also run workflows
+  (what it is refused outside the project is in ``test_api_key_project_scope.py``);
 * a deactivated key stays rejected whatever its type;
 * JWT callers are unaffected.
 
@@ -28,7 +29,11 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import text
 
-from assemblix_api.core.api_key_access import KEY_TYPE_FORBIDDEN_DETAIL, RUN_KEY_ROUTES
+from assemblix_api.core.api_key_access import (
+    KEY_SIGN_IN_REQUIRED_DETAIL,
+    KEY_TYPE_FORBIDDEN_DETAIL,
+    RUN_KEY_ROUTES,
+)
 from assemblix_api.enums import APIKeyType
 
 # ---------------------------------------------------------------------------
@@ -210,23 +215,12 @@ SENSITIVE_ENDPOINTS: list[tuple[str, str]] = [
     ("GET", "/api/chat-sessions/"),
     ("GET", f"/api/chat-sessions/{_ID}"),
     ("DELETE", f"/api/chat-sessions/{_ID}"),
-    # keys themselves
-    ("GET", "/api/api-keys/"),
-    ("POST", "/api/api-keys/"),
-    ("DELETE", f"/api/api-keys/{_ID}"),
-    # project, organization, account
-    ("GET", "/api/projects/"),
-    ("POST", "/api/projects/"),
+    # the project itself (keys, organizations and the account are refused to every
+    # key type, with a different message: see test_api_key_project_scope.py)
     ("GET", f"/api/projects/{_ID}"),
     ("PATCH", f"/api/projects/{_ID}"),
-    ("DELETE", f"/api/projects/{_ID}"),
     ("GET", "/api/projects/state"),
     ("PUT", "/api/projects/state"),
-    ("GET", "/api/organizations/"),
-    ("GET", f"/api/organizations/{_ID}/members"),
-    ("POST", f"/api/organizations/{_ID}/members"),
-    ("GET", "/api/auth/me"),
-    ("PATCH", "/api/auth/me"),
     # knowledge bases, voice agents, templates, notifications
     ("GET", "/api/knowledge-bases/"),
     ("DELETE", f"/api/knowledge-bases/{_ID}"),
@@ -281,6 +275,10 @@ async def test_run_key_is_refused_on_every_route_outside_the_run_surface(
         if (method, route.path) not in RUN_KEY_ROUTES
     )
 
+    # A run key is told to use a management key, or - where no key is accepted at
+    # all - to sign in. Either way it is a 403 raised while authenticating.
+    refusals = {KEY_TYPE_FORBIDDEN_DETAIL, KEY_SIGN_IN_REQUIRED_DETAIL}
+
     # Act — probe each route anonymously (is it authenticated at all?) and with the run key.
     leaks: list[str] = []
     authenticated = 0
@@ -291,7 +289,7 @@ async def test_run_key_is_refused_on_every_route_outside_the_run_surface(
             continue  # takes no bearer credentials — the key is never looked at
         authenticated += 1
         resp = await client.request(method, path, headers=run_api_key.headers)
-        if resp.status_code != 403 or resp.json().get("detail") != KEY_TYPE_FORBIDDEN_DETAIL:
+        if resp.status_code != 403 or resp.json().get("detail") not in refusals:
             leaks.append(f"{method} {template} -> {resp.status_code}")
 
     # Assert
@@ -336,7 +334,7 @@ async def test_run_key_cannot_mint_a_manage_key(client, run_api_key) -> None:
 
     # Assert
     assert resp.status_code == 403
-    assert resp.json()["detail"] == KEY_TYPE_FORBIDDEN_DETAIL
+    assert resp.json()["detail"] == KEY_SIGN_IN_REQUIRED_DETAIL
 
 
 # ---------------------------------------------------------------------------
@@ -345,7 +343,7 @@ async def test_run_key_cannot_mint_a_manage_key(client, run_api_key) -> None:
 
 
 async def test_manage_key_reads_project_credentials(client, api_key) -> None:
-    """A management key keeps project-wide access (what the MCP server relies on)."""
+    """A management key keeps access to its project's data (what the MCP server relies on)."""
     # Act
     resp = await client.get("/api/credentials/", headers=api_key.headers)
 

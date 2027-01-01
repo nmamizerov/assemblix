@@ -23,7 +23,7 @@ from typing import Any
 
 import pytest_asyncio
 
-from assemblix_api.core.api_key_access import KEY_TYPE_FORBIDDEN_DETAIL
+from assemblix_api.core.api_key_access import KEY_SIGN_IN_REQUIRED_DETAIL
 from assemblix_api.core.settings import get_settings
 
 URL = "/api/auth/change-password"
@@ -303,7 +303,7 @@ async def test_manage_api_key_attempt_leaves_password_unchanged(client, auth_use
 
 
 async def test_run_api_key_cannot_change_password(client, auth_user, run_api_key) -> None:
-    """A run-only key gets the usual key-type refusal."""
+    """A run-only key is told to sign in, like any key outside its own project."""
     # Arrange
     payload = _payload(auth_user.password)
 
@@ -312,7 +312,7 @@ async def test_run_api_key_cannot_change_password(client, auth_user, run_api_key
 
     # Assert
     assert resp.status_code == 403
-    assert resp.json()["detail"] == KEY_TYPE_FORBIDDEN_DETAIL
+    assert resp.json()["detail"] == KEY_SIGN_IN_REQUIRED_DETAIL
 
 
 # ---------------------------------------------------------------------------

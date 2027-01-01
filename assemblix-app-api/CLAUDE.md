@@ -69,14 +69,33 @@ Config (incl. `DATABASE_URL`, `JWT_SECRET_KEY`, `ENCRYPTION_KEY`) is read from t
 - `assemblix_api/oauth/` — OAuth provider registry (Google).
 - `assemblix_api/core/encryption.py` — Encryption service for credentials storage.
 - `assemblix_api/core/settings.py` — `Settings` class via pydantic-settings, cached with `@lru_cache`.
-- `assemblix_api/core/api_key_access.py` — **API key types.** A key is `run` (default;
-  every key created before types existed) or `manage` (`enums.APIKeyType`). A `run` key may
-  call **only** the routes listed in `RUN_KEY_ROUTES`; everything else answers 403. The
-  check is deny-by-default and lives in `APIKeyService` (built per request by
-  `get_api_key_service` with the matched route's allowed types), so **a new endpoint is
-  closed to run keys unless you add it to `RUN_KEY_ROUTES` on purpose** — and that table is
-  only for starting a run and reading the result of a run, never for listing, editing or
-  revealing project data. `tests/integration/test_api_key_types.py` sweeps every route.
+- `assemblix_api/core/api_key_access.py` — **API key types and scope.** A key is `run`
+  (default; every key created before types existed) or `manage` (`enums.APIKeyType`), and
+  either way it works **only inside its own project**. Three deny-by-default rules, all
+  enforced in `APIKeyService` (built per request by `get_api_key_service` with the matched
+  route's policy):
+  1. A `run` key may call **only** the routes in `RUN_KEY_ROUTES` — that table is only for
+     starting a run and reading the result of a run, never for listing, editing or
+     revealing project data.
+  2. `get_current_user` resolves a key to the **owner of its organization with no project
+     scope**, so it refuses every key unless the route is in `UNSCOPED_KEY_ROUTES`
+     (read-only catalogs, draft runs). **Write project endpoints against
+     `get_auth_context`**, which carries the key's project; an endpoint written against
+     `get_current_user` is account-level and closed to keys.
+  3. `SIGN_IN_ONLY_ROUTES` (API keys, deleting the project) refuse every key.
+  Only an organization owner can create a `manage` key
+  (`ProjectService.authorize_manage_key_creation`). `tests/integration/test_api_key_types.py`
+  and `test_api_key_project_scope.py` sweep every route.
+  **Organization-wide run keys** (`enums.APIKeyScope.ORGANIZATION`): a `run` key with
+  `organization_id` set and no `project_id`. It reaches the run surface of every project
+  of its organization, including later ones. It has no project of its own, so
+  `APIKeyService.resolve_project_id` takes the project of the workflow, run or voice agent
+  named in the path (`ORGANIZATION_KEY_TARGETS`) and answers 404 unless that project is in
+  the key's organization. **Never read `api_key.project_id` directly on a request path —
+  call `resolve_project_id`**, and when a route joins `RUN_KEY_ROUTES` add it to
+  `ORGANIZATION_KEY_TARGETS` too. Only a signed-in organization owner creates or deletes
+  one (`ProjectService.authorize_organization_key_management`). Tests:
+  `tests/integration/test_api_key_organization_scope.py`.
 - `assemblix_api/services/voice_agent_service.py` — Voice Agents: realtime conversational
   agents. A voice agent has **no graph** — the conversation runs against a speech-to-speech
   provider, and workflows attach only as observational analysis hooks referenced from its

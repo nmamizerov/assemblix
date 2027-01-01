@@ -327,7 +327,19 @@
       "manage": {
         "label": "Project management (MCP)",
         "short": "Management",
-        "description": "Full API access to this project: agents, credentials, run history. For the MCP server and trusted automation only."
+        "description": "Reads and edits this project only: agents, credentials, run history. For the MCP server and trusted automation. Only an organization owner can create it."
+      }
+    },
+    "scopes": {
+      "project": {
+        "label": "This project only",
+        "short": "Project",
+        "description": "The key runs agents of the current project and nothing else."
+      },
+      "organization": {
+        "label": "All projects of the organization",
+        "short": "Whole organization",
+        "description": "One key runs published agents and voice agents of every project of the organization, including projects created later. Only the organization owner can create it."
       }
     },
     "created": "Created",
@@ -358,8 +370,12 @@
       "saveDescription": "It will not be shown again. If you lose it, you will need to create a new key.",
       "yourKey": "Your API Key",
       "namePlaceholder": "e.g., Production API Key",
+      "scopeLabel": "Where the key works",
+      "organizationWarning": "If this key leaks, anyone can run every agent of the organization at your expense. Create a separate key for each service, so you can delete one without touching the others.",
+      "organizationOwnerOnly": "Only the organization owner can create a key for all projects",
       "typeLabel": "Key type",
       "manageWarning": "This key has full access to the project. Never put it in an app, a web page or a widget.",
+      "manageOwnerOnly": "Only an owner of the organization can create a project management key.",
       "creating": "Creating...",
       "done": "Done, I've saved the key",
       "useInHeader": "Use this key in the Authorization header:"
