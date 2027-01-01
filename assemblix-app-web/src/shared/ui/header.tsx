@@ -1,4 +1,13 @@
-import { User, LogOut, Moon, Sun, Crown, Coins, Building2 } from "lucide-react";
+import {
+  User,
+  LogOut,
+  Moon,
+  Sun,
+  Crown,
+  Coins,
+  Building2,
+  KeyRound,
+} from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
@@ -219,6 +228,16 @@ export const Header = () => {
                   >
                     <Building2 className="h-4 w-4" />
                     <span>{t("header.organizationSettings")}</span>
+                  </Button>
+
+                  {/* Account settings: theme, language, password */}
+                  <Button
+                    variant="ghost"
+                    className="w-full justify-start gap-3 px-3"
+                    onClick={() => navigate("/settings")}
+                  >
+                    <KeyRound className="h-4 w-4" />
+                    <span>{t("header.changePassword")}</span>
                   </Button>
 
                   <Divider />

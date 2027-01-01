@@ -17,7 +17,11 @@ import {
   FormLabel,
   FormMessage,
 } from "@/shared/ui/form";
-import { useLoginMutation, OAuthButtons } from "@/entities/session";
+import {
+  useLoginMutation,
+  useGetAuthConfigQuery,
+  OAuthButtons,
+} from "@/entities/session";
 import { clearWorkspace } from "@/entities/organization";
 import { baseApi } from "@/shared/api";
 import { toast } from "sonner";
@@ -25,6 +29,7 @@ import { toast } from "sonner";
 export const LoginPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [login, { isLoading }] = useLoginMutation();
+  const { data: authConfig } = useGetAuthConfigQuery();
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { t } = useTranslation();
@@ -102,12 +107,14 @@ export const LoginPage = () => {
                   <FormLabel className="text-foreground">
                     {t("auth.password")}
                   </FormLabel>
-                  <Link
-                    to="/forgot-password"
-                    className="text-sm font-medium text-primary hover:underline underline-offset-4"
-                  >
-                    {t("auth.forgotPassword")}
-                  </Link>
+                  {authConfig?.passwordResetEnabled && (
+                    <Link
+                      to="/auth/forgot-password"
+                      className="text-sm font-medium text-primary hover:underline underline-offset-4"
+                    >
+                      {t("auth.forgotPassword")}
+                    </Link>
+                  )}
                 </div>
                 <FormControl>
                   <div className="relative">

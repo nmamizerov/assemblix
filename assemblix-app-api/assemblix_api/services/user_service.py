@@ -44,6 +44,10 @@ class TokenData:
     token_version: int = 0
 
 
+def hash_password(password: str) -> str:
+    return _password_hash.hash(password)
+
+
 def issue_access_token(user: User) -> str:
     """Sign an access token for *user*, bound to their current ``token_version``."""
     now = datetime.now(UTC)

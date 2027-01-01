@@ -178,6 +178,18 @@ The full `.env` has many knobs, but these are the ones that matter for a first s
 
 Every variable is documented with comments in `.env.example`.
 
+### Password recovery by email
+
+"Forgot password?" appears on the sign-in page once outgoing mail is configured. Set
+`APP_PUBLIC_URL` (the address users open the app at), `EMAIL_FROM` and `EMAIL_PROVIDER`:
+
+- `EMAIL_PROVIDER=unisender_go` sends through Unisender Go and needs `UNISENDER_GO_API_KEY`.
+  This is the transactional product; a key from the classic Unisender service does not work.
+- `EMAIL_PROVIDER=smtp` sends through any mail server and needs `SMTP_HOST`, plus
+  `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` and `SMTP_SECURITY` as your server requires.
+
+`EMAIL_FROM` must be an address on a domain your provider has verified.
+
 ## Running natively (without Docker)
 
 The same root `.env` is read by host processes. Start just the database in Docker, then run

@@ -27,6 +27,8 @@ import { PaymentSuccessPage } from "@/pages/payment-success";
 import { KnowledgeBasesPage } from "@/pages/knowledge-bases";
 import { KnowledgeBaseDetailsPage } from "@/pages/knowledge-base-details";
 import { NotFoundPage } from "@/pages/not-found";
+import { ForgotPasswordPage } from "@/pages/forgot-password";
+import { ResetPasswordPage } from "@/pages/reset-password";
 import { AuthLayout } from "@/app/layouts/auth";
 import { MainLayout } from "@/app/layouts/main";
 import { ProjectLayout } from "@/app/layouts/project";
@@ -46,6 +48,14 @@ export const appRouter = createBrowserRouter([
       {
         path: "register",
         element: <RegisterPage />,
+      },
+      {
+        path: "forgot-password",
+        element: <ForgotPasswordPage />,
+      },
+      {
+        path: "reset-password",
+        element: <ResetPasswordPage />,
       },
       {
         path: "callback/github",
