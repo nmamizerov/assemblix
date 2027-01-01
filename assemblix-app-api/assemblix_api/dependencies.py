@@ -943,8 +943,9 @@ async def get_session_user(
     token = credentials.credentials
 
     if token.startswith("sk_"):
-        # Verify first, so an invalid key still answers 401 and a run-only key gets
-        # the usual key-type refusal.
+        # Verify first, so an invalid key still answers 401. A valid key of either
+        # type is already refused during verification (this route is not open to
+        # keys); the refusal below is a backstop.
         if await api_key_service.verify_api_key(token) is None:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
