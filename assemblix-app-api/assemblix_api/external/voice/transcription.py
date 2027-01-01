@@ -15,7 +15,7 @@ from __future__ import annotations
 import litellm
 from pydantic import BaseModel
 
-from assemblix_api.external.llm.provider_config import resolve_api_base
+from assemblix_api.external.llm.provider_config import reject_env_reference, resolve_api_base
 from assemblix_api.external.voice.catalog import find_voice_model
 from assemblix_api.external.voice.providers import yandex
 
@@ -68,7 +68,7 @@ async def transcribe(
         response = await litellm.atranscription(
             model=model,  # bare id, e.g. "whisper-1" (no provider prefix here)
             file=(filename, audio_bytes),
-            api_key=api_key,
+            api_key=reject_env_reference(api_key),
             api_base=resolve_api_base(provider),
             # Only Whisper accepts verbose_json (the source of language/duration);
             # gpt-4o-transcribe* reject it and support json/text only.

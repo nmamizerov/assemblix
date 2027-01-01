@@ -195,6 +195,11 @@ class Settings(BaseSettings):
         os.getenv("EXECUTION_CHECKPOINTING_ENABLED", "false").lower() == "true"
     )
     login_rate_limit_per_5min: int = int(os.getenv("LOGIN_RATE_LIMIT_PER_5MIN", "10"))
+    # Same window, counted per account (email) whatever address the attempts come
+    # from — stops a password being guessed from many addresses. 0 = off.
+    login_rate_limit_per_account_5min: int = int(
+        os.getenv("LOGIN_RATE_LIMIT_PER_ACCOUNT_5MIN", "10")
+    )
     # Password-change attempts allowed per account in 5 minutes (right or wrong).
     password_change_rate_limit_per_5min: int = int(
         os.getenv("PASSWORD_CHANGE_RATE_LIMIT_PER_5MIN", "5")

@@ -1,7 +1,8 @@
 """HTTP access log middleware built on structlog.
 
 Measures request duration and logs method / path / status_code / duration_ms /
-client_ip. Must sit *inside* CorrelationIdMiddleware so that request_id is already
+client_ip (the real client, taken from X-Forwarded-For when a proxy set it) /
+peer_ip (the TCP peer, i.e. the proxy). Must sit *inside* CorrelationIdMiddleware so that request_id is already
 in contextvars by the time logging happens.
 """
 
@@ -11,6 +12,8 @@ import time
 
 import structlog
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from assemblix_api.core.client_ip import resolve_client_ip
 
 logger = structlog.get_logger("http")
 
@@ -36,7 +39,16 @@ class AccessLogMiddleware:
         method = scope.get("method", "")
         path = scope.get("path", "")
         client = scope.get("client")
-        client_ip = client[0] if client else None
+        peer_ip = client[0] if client else None
+        forwarded_for = next(
+            (
+                value.decode("latin-1")
+                for name, value in scope.get("headers", [])
+                if name == b"x-forwarded-for"
+            ),
+            None,
+        )
+        client_ip = resolve_client_ip(forwarded_for, peer_ip)
 
         try:
             await self.app(scope, receive, send_wrapper)
@@ -49,4 +61,5 @@ class AccessLogMiddleware:
                 status_code=status_code,
                 duration_ms=duration_ms,
                 client_ip=client_ip,
+                peer_ip=peer_ip,
             )
