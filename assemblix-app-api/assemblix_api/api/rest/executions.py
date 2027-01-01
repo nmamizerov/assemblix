@@ -376,12 +376,15 @@ def _dispatch_debug_stream(
     # a session, and run_workflow_isolated opens its own DB session.
     from assemblix_api.execution.background_tasks import background_task_registry
 
+    execution_id_future: asyncio.Future[UUID] = asyncio.get_running_loop().create_future()
+
     _sse_task = asyncio.create_task(
         run_workflow_isolated(
             workflow_id=workflow.id,
             input_data=input_data,
             token_id=token_id,
             chat_session_id=session_id,
+            execution_id_future=execution_id_future,
             audio_input=audio_input,
         )
     )
@@ -390,24 +393,16 @@ def _dispatch_debug_stream(
     async def event_generator():
         execution_id = None
         try:
-            # Wait up to 10 s for WorkflowExecutor to create the execution and stream
-            queue = None
-
-            for _ in range(100):  # 100 × 0.1 s = 10 s
-                await asyncio.sleep(0.1)
-
-                for exec_id in list(debug_event_manager._streams.keys()):
-                    execution_id = exec_id
-                    queue = debug_event_manager.get_stream(exec_id)
-                    break
-
-                if queue:
-                    break
-
-            if not execution_id:
+            # Wait up to 10 s for WorkflowExecutor to create the execution and its stream
+            try:
+                execution_id = await asyncio.wait_for(
+                    asyncio.shield(execution_id_future), timeout=10.0
+                )
+            except TimeoutError:
                 yield "event: error\n"
                 yield f"data: {json.dumps({'error': 'Timeout waiting for execution to start'})}\n\n"
                 return
+            queue = debug_event_manager.get_stream(execution_id)
 
             # Signal the executor that the SSE client is connected
             debug_event_manager.mark_client_ready(execution_id)
@@ -441,7 +436,7 @@ def _dispatch_debug_stream(
                     yield f"data: {json.dumps(payload)}\n\n"
             else:
                 # In-process path: drain the asyncio.Queue with a 30-s keepalive.
-                assert queue is not None  # set in the discovery loop above
+                assert queue is not None  # created before the id is reported
                 while True:
                     try:
                         event = await asyncio.wait_for(queue.get(), timeout=30.0)
