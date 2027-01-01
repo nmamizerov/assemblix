@@ -7,7 +7,7 @@ Generated with ``./makemigrations.sh``; trimmed to this one table — the unrela
 comment/server-default drift autogenerate reported on other tables is left out.
 
 Revision ID: 362668c9da26
-Revises: acb52b427ee8
+Revises: e9a158d90e52
 Create Date: 2026-12-31 23:49:38.575798
 
 """
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision = '362668c9da26'
-down_revision = 'acb52b427ee8'
+down_revision = 'e9a158d90e52'
 branch_labels = None
 depends_on = None
 

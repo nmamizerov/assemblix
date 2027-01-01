@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import and_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from assemblix_api.database.models.api_key import APIKey
@@ -26,6 +26,30 @@ class APIKeyRepository(BaseRepository[APIKey]):
     ) -> Sequence[APIKey]:
         """Return a project's API keys, excluding inactive ones by default."""
         stmt = select(APIKey).where(APIKey.project_id == project_id)
+
+        if not include_inactive:
+            stmt = stmt.where(APIKey.is_active == True)
+
+        stmt = stmt.order_by(APIKey.created_at.desc())
+
+        result = await self._session.execute(stmt)
+        return result.scalars().all()
+
+    async def get_visible_in_project(
+        self,
+        project_id: UUID,
+        organization_id: UUID,
+        *,
+        include_inactive: bool = False,
+    ) -> Sequence[APIKey]:
+        """Return the keys that work in a project: its own keys and the
+        organization-wide keys of its organization. Inactive ones are excluded by default."""
+        stmt = select(APIKey).where(
+            or_(
+                APIKey.project_id == project_id,
+                APIKey.organization_id == organization_id,
+            )
+        )
 
         if not include_inactive:
             stmt = stmt.where(APIKey.is_active == True)

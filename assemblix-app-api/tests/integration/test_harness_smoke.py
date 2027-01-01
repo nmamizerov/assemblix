@@ -48,9 +48,13 @@ async def test_jwt_auth_path_through_client(client, auth_headers) -> None:
 
 
 async def test_api_key_auth_path_through_client(client, api_key) -> None:
-    """An ``sk_`` API key authenticates against the same protected endpoint."""
+    """An ``sk_`` API key authenticates against a protected project endpoint.
+
+    Not ``/api/auth/me``: the account belongs to a signed-in user, and API keys
+    work only inside their project.
+    """
     assert api_key.plain.startswith("sk_")
-    resp = await client.get("/api/auth/me", headers=api_key.headers)
+    resp = await client.get("/api/workflows/", headers=api_key.headers)
     assert resp.status_code == 200
 
 
